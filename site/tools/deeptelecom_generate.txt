@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Generate a synthetic DeepTelecom instance from a config file.
+
+    python -m pip install sionna-rt==2.2.1
+    python deeptelecom_generate.py config.json
+
+Needs Python 3.10 or later. Runs on a GPU, or on a CPU if LLVM is installed.
+Writes channels.npz, paths.npz, optional coverage.npz and metadata.json.
+Pass --check to validate the route using only NumPy.
+"""
+import hashlib, json, pathlib, platform, sys, time
+from importlib.metadata import version
+
+import numpy as np
+
+
+
+def route(points, speed, step):
+    """Positions every `step` seconds along straight lines between waypoints, with velocities."""
+    p = np.asarray(points, float)
+    if p.ndim != 2 or p.shape[1] != 3 or len(p) == 0 or not np.isfinite(p).all():
+        raise ValueError("At least one finite 3D waypoint is required")
+    if not np.isfinite([speed, step, speed*step]).all() or min(speed, step) <= 0:
+        raise ValueError("Speed and time step must be positive and finite")
+    if len(p) == 1:
+        return p, np.zeros_like(p)
+    seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    if not np.isfinite(seg).all() or (seg <= 0).any():
+        raise ValueError("Remove consecutive duplicate waypoints")
+    s = np.r_[0, np.cumsum(seg)]
+    count = int(np.floor(s[-1] / (speed * step) + 1e-9)) + 1
+    if count > 100000:
+        raise ValueError("Increase sample_every_s to keep the route below 100,001 positions")
+    at = np.minimum(np.arange(count) * (speed * step), s[-1])
+    pos = np.stack([np.interp(at, s, p[:, k]) for k in range(3)], 1)
+    i = np.clip(np.searchsorted(s, at, side="right") - 1, 0, len(seg) - 1)
+    return pos, (np.diff(p, axis=0) / seg[:, None])[i] * speed
+
+
+def main(cfg_path, check=False):
+    cfg_path = pathlib.Path(cfg_path)
+    cfg = json.loads(cfg_path.read_text())
+    out = pathlib.Path(cfg.get("output", {}).get("folder", "deeptelecom_out"))
+    name = cfg["scene"]["name"]
+    stations = cfg.get("base_stations") or [dict(cfg["base_station"], name="bs1")]
+    ntx = len(stations)
+    coords = np.asarray([bs["position_m"] for bs in stations], float)
+    if coords.shape != (ntx, 3) or not np.isfinite(coords).all():
+        raise ValueError("Invalid base station coordinates")
+    r, p = cfg["receiver"], cfg["propagation"]
+    if r.get("mode", "route") == "points":
+        pos = np.asarray(r["positions_m"], float)
+        if pos.ndim != 2 or not len(pos) or pos.shape[1] != 3 or not np.isfinite(pos).all():
+            raise ValueError("At least one finite receiver position is required")
+        vel = np.zeros_like(pos)
+    elif r.get("mode", "route") == "route":
+        pos, vel = route(r["waypoints_m"], float(r["speed_m_s"]), float(r["sample_every_s"]))
+    else:
+        raise ValueError("Unknown receiver mode")
+    print(f"{name} · {ntx} base stations · {len(pos)} receiver positions · {cfg['radio']['frequency_ghz']} GHz")
+    if check:
+        print("Geometry check passed. No radio simulation was run.")
+        return
+    import sionna.rt as rt
+    if version("sionna-rt") != "2.2.1":
+        raise SystemExit("Use sionna-rt==2.2.1 in a separate Python environment.")
+    t0 = time.time()
+    scene_src = getattr(rt.scene, name, name)
+    scene = rt.load_scene(scene_src)
+    scene.frequency = float(cfg["radio"]["frequency_ghz"]) * 1e9
+    scene.bandwidth = float(cfg["radio"]["bandwidth_mhz"]) * 1e6
+
+    # materials changed on the website replace the ITU model of every surface that uses them
+    changed = {}
+    for mname, v in (cfg.get("materials") or {}).items():
+        eps, sig = float(v["relative_permittivity"]), float(v["conductivity_s_m"])
+        if not (np.isfinite([eps, sig]).all() and eps >= 1 and sig >= 0):
+            raise ValueError(f"Invalid values for material {mname}")
+        users = [o for o in scene.objects.values() if o.radio_material.name == mname]
+        if not users:
+            raise ValueError(f"Material {mname} is not used in scene {name}")
+        mat = rt.RadioMaterial(f"user_{mname}", relative_permittivity=eps, conductivity=sig)
+        for o in users:
+            o.radio_material = mat
+        changed[mname] = {"relative_permittivity": eps, "conductivity_s_m": sig, "objects": len(users)}
+
+    def array(a):
+        return rt.PlanarArray(num_rows=a["rows"], num_cols=a["columns"], vertical_spacing=0.5,
+                              horizontal_spacing=0.5, pattern=a["pattern"], polarization=a["polarization"])
+    scene.tx_array = array(cfg.get("base_station_antenna") or stations[0]["antenna"])
+    scene.rx_array = array(cfg["receiver"]["antenna"])
+    for k, bs in enumerate(stations):
+        # aim: azimuth from +x counter-clockwise, down-tilt positive towards the ground; otherwise look at a point
+        orient = [float(np.radians(float(bs["azimuth_deg"]))), float(np.radians(float(bs.get("downtilt_deg", 0)))), 0.0] if bs.get("azimuth_deg") is not None else [0.0, 0.0, 0.0]
+        tx = rt.Transmitter(bs.get("name", f"bs{k + 1}"), [float(v) for v in bs["position_m"]], orientation=orient, power_dbm=float(bs["power_dbm"]))
+        scene.add(tx)
+        if bs.get("azimuth_deg") is None and bs.get("look_at_m"):
+            tx.look_at([float(v) for v in bs["look_at_m"]])
+    flags = {k: bool(p[k]) for k in ("los", "specular_reflection", "diffuse_reflection", "refraction", "diffraction")}
+    solver, done = rt.PathSolver(), []
+    for i in range(0, len(pos), 50):
+        chunk = range(i, min(i + 50, len(pos)))
+        for j in chunk:
+            scene.add(rt.Receiver(f"rx{j}", pos[j].tolist(), velocity=vel[j].tolist()))
+        paths = solver(scene, max_depth=int(p["max_depth"]), samples_per_src=int(p["rays"]),
+                       max_num_paths_per_src=8 * int(p["rays"]), synthetic_array=True, seed=int(cfg.get("seed", 1)), **flags)
+        a, tau = paths.cir(normalize_delays=False, out_type="numpy")
+        n = len(chunk)
+        depth = np.array(paths.interactions).shape[0]
+        npaths = a.shape[-2]
+        done.append(dict(a=a[..., 0], tau=tau.reshape(n, ntx, npaths), doppler=np.array(paths.doppler).reshape(n, ntx, npaths),
+                         valid=np.array(paths.valid).reshape(n, ntx, npaths),
+                         kind=np.array(paths.interactions).reshape(depth, n, ntx, npaths),
+                         vertices=np.array(paths.vertices).reshape(depth, n, ntx, npaths, 3)))
+        for j in chunk:
+            scene.remove(f"rx{j}")
+        print(f"  {min(i + 50, len(pos))}/{len(pos)}")
+
+    def join(key, rx_axis, path_axis, fill=0):
+        m = max(d[key].shape[path_axis] for d in done)
+        pad = []
+        for d in done:
+            w = [(0, 0)] * d[key].ndim
+            w[path_axis] = (0, m - d[key].shape[path_axis])
+            pad.append(np.pad(d[key], w, constant_values=fill))
+        return np.concatenate(pad, rx_axis)
+
+    a, tau, valid = join("a", 0, 4), join("tau", 0, 2, -1), join("valid", 0, 2)
+    # path gain of each base station at each receiver position: [receiver, base station]
+    gain = 10 * np.log10(np.sum(np.abs(a) ** 2, axis=(1, 3, 4)) / (a.shape[1] * a.shape[3]) + 1e-30)
+    # a: [receiver, receiver antenna, base station, base station antenna, path]
+    base = out
+    number = 1
+    while True:
+        try:
+            out.mkdir(parents=True, exist_ok=False)
+            break
+        except FileExistsError:
+            number += 1
+            out = base.with_name(base.name + "-" + str(number))
+    np.savez_compressed(out / "channels.npz", a=a.astype(np.complex64), tau_s=tau.astype(np.float32),
+                        doppler_hz=join("doppler", 0, 2).astype(np.float32), valid=valid,
+                        path_gain_db=gain.astype(np.float32), best_station=np.argmax(gain, axis=1),
+                        position_m=pos, velocity_m_s=vel, station_position_m=np.array([s["position_m"] for s in stations], float))
+    np.savez_compressed(out / "paths.npz", vertices_m=join("vertices", 1, 3).astype(np.float32), interaction=join("kind", 1, 3))
+    files = ["channels.npz", "paths.npz"]
+
+    cov = cfg["output"].get("coverage_map")
+    if cov:
+        rm = rt.RadioMapSolver()(scene, cell_size=[float(cov["cell_m"])] * 2, samples_per_tx=int(cov["rays"]),
+                                 max_depth=int(p["max_depth"]), **flags)
+        np.savez_compressed(out / "coverage.npz", path_gain=np.array(rm.path_gain), cell_centers_m=np.array(rm.cell_centers))
+        files.append("coverage.npz")
+
+    sha = lambda f: hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()
+    meta = {"data_type": "synthetic", "config": cfg, "base_stations": [s.get("name", f"bs{k + 1}") for k, s in enumerate(stations)], "config_sha256": sha(cfg_path),
+            "versions": {"generator": "0.2", "python": platform.python_version(),
+                         **{k: version(k) for k in ("sionna-rt", "mitsuba", "drjit", "numpy")}},
+            "generator_sha256": sha(__file__),
+            "scene": {"name": name, "xml_sha256": sha(scene_src) if pathlib.Path(scene_src).is_file() else None,
+                      "source": "sionna-rt==2.2.1" if hasattr(rt.scene, name) else "custom scene",
+                      "materials": "ITU models at the carrier" + (", with changes: " + ", ".join(changed) if changed else "")},
+            "materials_changed": changed,
+            "materials": {n: {"relative_permittivity": float(m.relative_permittivity[0]), "conductivity_s_m": float(m.conductivity[0])}
+                          for n, m in scene.radio_materials.items() if any(o.radio_material is m for o in scene.objects.values())},
+            "files_sha256": {f: sha(out / f) for f in files}, "seconds": round(time.time() - t0, 1)}
+    (out / "metadata.json").write_text(json.dumps(meta, indent=2))
+    print(f"Done in {meta['seconds']} s: {out.resolve()}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (2, 3) or (len(sys.argv)==3 and sys.argv[2] != "--check"):
+        sys.exit(__doc__)
+    main(sys.argv[1], check=len(sys.argv)==3)

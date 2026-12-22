@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>DeepTelecom · Wireless digital twins</title>
+<link rel="icon" href="assets/favicon.svg">
+<meta name="description" content="DeepTelecom: digital twins of real cities for wireless research. Interactive ray-traced maps, a scenario generator and a public synthetic UAV dataset.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Schibsted Grotesk";src:url(vendor/schibsted-grotesk-latin-wght-normal.woff2) format("woff2");font-weight:400 900;font-display:swap}
+/* Dusk over a limestone-and-zinc city; received signal is the only light source. */
+html{--bg:#1b2740;--bg0:#1b274000;--on:#fff;--on2:#dbe2ef;--on3:#aab6cc;--tag:#152036d9;--tagT:#fff;--sel:#ffd9a0;--wash:#ffffff1a;--chip:#152036a6}
+html[data-look=day]{color-scheme:light;--bg:#eef2f6;--bg0:#eef2f600;--on:#152036;--on2:#2c3a55;--on3:#4d5b76;--tag:#fffffff0;--tagT:#152036;--sel:#ffc98a;--wash:#15203614;--chip:#ffffffd9}
+:root{color-scheme:dark;--night:#1b2740;--slate:#2b3a55;--rose:#c25a80;--lamp:#ffd9a0;--paper:#f1f3f7;--ink:#152036;--soft:#56637c;--line:#cdd4e0;--hot:#c8431f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+h1,h2,p,dl,dd,pre,figure{margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="generate.css">
+</head><body data-view="home" data-kind="doc">
+<div id="fade" aria-hidden="true"></div>
+
+<style>
+#map{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#map.drag{cursor:grabbing}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(var(--bg),var(--bg0) 130px),radial-gradient(80% 70% at 0 100%,var(--bg) 4%,var(--bg0) 64%);opacity:.92}
+body>header{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:8px 32px;padding:14px 28px;z-index:3}
+.brand{font-weight:700;font-size:21px;letter-spacing:-.02em;color:var(--on);text-decoration:none}
+nav{display:flex;gap:4px;margin-inline:auto}
+nav a,nav button{border:0;background:none;cursor:pointer;color:var(--on2);text-decoration:none;padding:10px 14px;border-radius:99px;font-weight:500;white-space:nowrap}
+nav a:hover,nav button:hover{color:var(--on);background:var(--wash)}
+nav a[aria-current]{background:var(--on);color:var(--bg)}
+#mapBtn{border:0;background:var(--sel);color:var(--ink);border-radius:99px;min-height:44px;padding:0 18px;font-weight:600;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:8px}#mapBtn svg{width:12px}
+#maps{position:fixed;top:70px;right:24px;width:348px;background:#f1f3f7fc;color:var(--ink);color-scheme:light;border-radius:14px;padding:18px;z-index:4;box-shadow:0 18px 50px #0a102066}#maps h2{font-size:15px;font-weight:600;margin:0 0 8px}#maps .cities+h2{margin-top:18px}
+#maps .cities{display:grid;gap:8px}#maps .city{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;background:#e2e7ef;color:var(--ink);padding:6px;border-radius:10px;text-align:left}#maps .city img{height:60px;border-radius:6px}
+.city{border:0;cursor:pointer}.city img{display:block;width:100%;object-fit:cover}.city b{display:block;font-size:16px;line-height:1.25}.city span{font-size:13px}
+#maps .city[aria-pressed=true]{background:var(--ink);color:#fff}
+[data-kind=doc] .sub,[data-kind=doc] #mapBtn,[data-kind=doc] #tags,[data-kind=doc] .say,[data-kind=doc] .shade,[data-kind=doc] #busy,[data-kind=doc] #live,[data-kind=map] .open,[data-view=generate] .sub,body:not([data-view=home]) #land{display:none}
+#sunBtn,#burger{border:0;background:none;color:var(--on);width:44px;height:44px;padding:10px;border-radius:50%;cursor:pointer;flex:none}#sunBtn:hover,#burger:hover{background:var(--wash)}#sunBtn svg,#burger svg{display:block;width:24px}#burger{display:none}
+.sub{position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:3;display:flex;background:var(--chip);border-radius:99px;padding:4px}.sub a{padding:7px 16px}
+.solidbar{background:var(--bg);box-shadow:0 1px 0 color-mix(in srgb,var(--on) 14%,transparent)}
+.open{background:var(--sel);color:var(--ink);text-decoration:none;font-weight:600;border-radius:99px;min-height:44px;padding:0 20px;display:flex;align-items:center;white-space:nowrap}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tags button{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:var(--tag);color:var(--tagT);padding:7px 12px;border-radius:99px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+#tags button::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:14px;background:var(--tag)}
+#tags button[aria-pressed=true]{background:var(--sel);color:var(--ink)}#tags button[aria-pressed=true]::after{background:var(--sel)}
+</style>
+<canvas id="map" tabindex="0" aria-label="3D map of the Étoile district. Drag to rotate, scroll to zoom, move the pointer over a street or use the arrow keys to move the receiver."></canvas>
+<div class="shade"></div>
+<div id="tags"></div>
+<header><a class="brand" href="#home">DeepTelecom</a>
+<nav class="main" id="menu" aria-label="Main"><a href="#home">Home</a><a href="#generate">Generate</a><a href="#dataset">Dataset</a><a href="#benchmark">Benchmark</a><a href="#docs">Docs</a><a href="#research">Research</a><a href="#about">About</a></nav>
+<button id="sunBtn" aria-label="Switch between dusk and daylight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button>
+<button id="mapBtn" aria-expanded="false" aria-controls="maps"><span class="pre">Map:</span><span id="mapName">Paris</span><svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+<a class="open" href="#generate">Generate data</a>
+<button id="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></header>
+
+<div id="maps" hidden><h2>City</h2><div class="cities"></div><h2>Light</h2><div class="seg" id="look"></div></div>
+<div id="live" hidden></div><p id="busy" role="status">Building the city</p>
+
+<style>
+#land{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;z-index:2;scroll-behavior:smooth;scrollbar-width:thin}
+.st{min-height:100vh;min-height:100dvh;display:flex;align-items:flex-end;padding:120px clamp(20px,5vw,72px) 12vh;pointer-events:none}.st>*{pointer-events:auto}
+.st.r{justify-content:flex-end}.st>div{max-width:500px}.st h2{font-size:clamp(34px,4.6vw,64px);line-height:1;letter-spacing:-.035em;text-wrap:balance}.st p{font-size:19px;color:var(--on2);margin-top:18px;max-width:40ch}.st .src{font-size:14px;color:var(--on3)}
+.st{position:relative;isolation:isolate}.st::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%);-webkit-mask:linear-gradient(#0000,#000 30%,#000 75%,#0000);mask:linear-gradient(#0000,#000 30%,#000 75%,#0000)}.st.r::before{background:linear-gradient(270deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%)}
+.st.hero::before{-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000);background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 72%,transparent) 8%,var(--bg0) 58%)}.st.hero{align-items:center;padding-bottom:110px}.st.hero>div{max-width:max(340px,min(600px,37vw))}
+.hero h1{font-size:clamp(44px,6vw,92px);line-height:.96;letter-spacing:-.05em;text-wrap:balance}.hero .tag{font-size:clamp(22px,2.3vw,32px);line-height:1.2;letter-spacing:-.02em;font-weight:600;color:var(--on);opacity:.92;margin-top:14px}.hero p{font-size:20px;margin-top:22px;max-width:38ch;color:var(--on)}.hero .cta{margin-top:30px}
+#pins button{position:fixed;left:0;top:0;z-index:2;border:0;background:var(--tag);color:var(--tagT);border-radius:99px;padding:9px 16px;font-weight:600;cursor:pointer;white-space:nowrap}#pins button:hover{background:var(--sel);color:var(--ink)}#pins button::before{content:"";position:absolute;width:26px;height:2px;background:var(--tagT);opacity:.75;top:50%}#pins .l::before{left:100%}#pins .r::before{right:100%}
+#s0{pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}#s0.held{cursor:grabbing}
+#veil{position:fixed;inset:0;pointer-events:none;background:var(--bg);opacity:0;z-index:1}
+.strip{display:block;width:100%;height:120px;object-fit:fill;border-radius:10px;margin-top:20px}.rec{background:#111a30;font-size:14px;border-radius:14px;padding:24px}.flow.v1{grid-template-columns:repeat(4,1fr)}.flow.v1>div{border-top:3px solid var(--sel);padding-top:14px}
+.go{position:absolute;left:clamp(14px,4.6vw,66px);top:calc(100dvh - 78px);border:0;background:none;color:var(--on2);cursor:pointer;min-height:44px;font-weight:500;display:flex;gap:10px;align-items:center}.go svg{width:14px;animation:dip 1.8s ease-in-out infinite}@keyframes dip{50%{transform:translateY(5px)}}
+.solid{background:var(--bg)}
+.what .three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 48px;margin-top:48px}.what svg{width:44px;height:44px;fill:none;stroke:color-mix(in srgb,var(--sel) 72%,var(--on));stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.what .three h3{font-size:22px;letter-spacing:-.015em;margin:14px 0 0}.what .three p{color:var(--on2);margin-top:8px;max-width:38ch}
+.what .sh{font-size:15px;color:var(--on3);font-weight:600;margin:64px 0 14px}.start{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}.start li{counter-increment:s}.start a{display:block;height:100%;padding:22px 22px 24px;border-radius:16px;background:color-mix(in srgb,var(--on) 7%,transparent);border:1px solid color-mix(in srgb,var(--on) 14%,transparent);color:var(--on);text-decoration:none;transition:background .2s,border-color .2s}.start a:hover,.start a:focus-visible{background:color-mix(in srgb,var(--sel) 16%,transparent);border-color:var(--sel)}.start a::before{content:counter(s);display:grid;place-content:center;width:32px;height:32px;border-radius:50%;background:var(--sel);color:var(--ink);font-weight:700;margin-bottom:14px}.start b{display:block;font-size:19px;letter-spacing:-.01em}.start span{display:block;color:var(--on2);margin-top:6px;font-size:15px}
+.cta .ghost{background:none;border:0;color:var(--on);text-decoration:underline;text-underline-offset:4px;font:inherit;font-weight:500;cursor:pointer;padding:12px 6px;min-height:44px}
+@media(max-width:860px){.what .three,.start{grid-template-columns:minmax(0,1fr)}.what .three{gap:28px}}.solid section{max-width:1240px;margin:auto;padding:clamp(64px,9vw,120px) clamp(20px,4vw,40px)}.solid h2{font-size:clamp(32px,4.2vw,56px);line-height:1.02;letter-spacing:-.035em;text-wrap:balance;max-width:18ch}.solid .lead{font-size:19px;color:var(--on2);margin-top:16px;max-width:56ch}
+.gates{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}.gates .city{position:relative;height:clamp(240px,30vw,400px);border-radius:18px;overflow:hidden;padding:0;color:#fff;text-align:left}.gates .city img{position:absolute;inset:0;height:100%;transition:transform .6s}.gates .city:hover img{transform:scale(1.06)}.gates .city span{position:absolute;inset:auto 0 0;padding:70px 20px 18px;background:linear-gradient(#15203600,#152036e6);font-size:15px}.gates .city b{font-size:30px;letter-spacing:-.02em}
+.make{background:var(--sel);color:var(--ink);max-width:none!important;padding:0!important}.make>div{max-width:1240px;margin:auto;padding:clamp(56px,8vw,104px) clamp(20px,4vw,40px);display:grid;grid-template-columns:1fr 1fr;gap:28px 64px;align-items:end}.make .lead{color:#3a3145}.make ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.make li{border:2px solid var(--ink);border-radius:99px;padding:7px 16px;font-weight:500}.make .cta{margin-top:24px}.make .cta a{background:var(--ink);color:#fff}
+.who{display:grid;grid-template-columns:repeat(3,1fr);gap:24px 40px;margin-top:40px}.who h3{margin:0;font-size:22px;letter-spacing:-.015em}.who p{color:var(--on3)}.who ul{list-style:none;margin:14px 0 0;padding:0;line-height:1.75}
+footer{padding:26px clamp(20px,4vw,40px) 40px;color:var(--on3);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 28px;max-width:1240px;margin:auto}footer a{color:inherit}
+@media(max-width:860px){.st,.st.r{align-items:flex-end;justify-content:flex-start;padding-bottom:9vh}.st::before,.st.r::before{-webkit-mask:linear-gradient(#0000,#000 40%);mask:linear-gradient(#0000,#000 40%);background:linear-gradient(0deg,var(--bg) 8%,color-mix(in srgb,var(--bg) 70%,transparent) 34%,var(--bg0) 58%)}.st.hero>div{max-width:none}.st.hero{align-items:flex-start;padding-top:96px}.st.hero::before{-webkit-mask:none;mask:none;background:linear-gradient(var(--bg),var(--bg0) 46%)}.hero h1{font-size:52px}.hero .tag{font-size:21px;margin-top:8px}.hero p{font-size:17px;margin-top:14px}.hero .cta{margin-top:18px}#pins button{padding:7px 13px;font-size:14px}.flow.v1{grid-template-columns:1fr 1fr!important}.strip{height:84px}.st p{font-size:17px}.gates,.make>div,.who{grid-template-columns:minmax(0,1fr)}.gates .city{height:210px}}
+</style>
+<div id="veil"></div>
+<main id="land" tabindex="-1">
+<section class="st hero" id="s0"><div><h1>DeepTelecom</h1><p class="tag">See the signal before you build the network.</p><p>An open framework for wireless digital twins. Follow every signal path through a real city, then generate your own synthetic dataset.</p><div class="cta"><a href="#generate">Generate data</a><a href="#dataset">See the dataset</a><button class="ghost" data-go="what">What is DeepTelecom?</button></div></div><span id="pins"></span><button class="go" data-go="s1">See how it works<svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button></section>
+<section class="st" id="s1"><div><h2>Start from a real place</h2><p>Open geographic data and LiDAR scans become an editable 3D scene. This is the Étoile district in Paris, as the ray tracer receives it.</p></div></section>
+<section class="st r" id="s2"><div><h2>Give every surface a material</h2><p>A language model maps each segmented surface to its permittivity and conductivity, at the frequency you choose.</p><p class="src">Shown: the materials that ship with this Sionna RT scene.</p></div></section>
+<section class="st" id="s3"><div><h2>Trace the signal</h2><p>The ray tracer follows each path through the streets, from sub-6 GHz to sub-terahertz. Here, a receiver walks at 28 GHz.</p></div></section>
+<section class="st r" id="s4"><div><h2>Record it in every form</h2><p>Explore city channels and paths, or inspect a published UAV spectrogram and generate your own echo.</p><img class="strip" src="img/p45.webp" alt="Micro-Doppler spectrogram of a UAV"><p class="src">Public sample DTUAV-V1-022488: synthetic data, a UAV at 45° pitch on this corridor.</p></div></section>
+<div class="solid">
+<section id="what" class="what"><h2>What is DeepTelecom?</h2><p class="lead">DeepTelecom turns a real place into a wireless digital twin. It builds a 3D scene with radio materials, traces how the signal travels through it, and records the result as synthetic data that anyone can generate again.</p>
+<div class="three"><div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 40V22l10-6v24M16 40V12l12-6v34M28 40V18l14 6v16M4 40h40"/></svg><h3>A twin of a real place</h3><p>Buildings come from open geographic data and LiDAR. Each surface gets its permittivity and conductivity at the frequency you pick.</p></div>
+<div><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="9" cy="10" r="3"/><path d="M9 13v27M12 10l14 14 8-6 8 20"/><circle cx="42" cy="40" r="2.5"/></svg><h3>Signals you can follow</h3><p>Every path from the base station to the receiver: line of sight, reflections and diffraction, from sub-6 GHz to sub-terahertz.</p></div>
+<div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h18l8 8v28H12zM30 6v8h8M18 26l5 5 9-10"/></svg><h3>Data you can check</h3><p>Channels, coverage maps and micro-Doppler, each with its config, software versions, material values and checksums.</p></div></div>
+<h3 class="sh">Start here</h3><ol class="start"><li><a href="#generate"><b>Set up a scenario</b><span>Pick a city, place base stations and receivers on the map, or import their coordinates.</span></a></li><li><a href="#docs"><b>Run it on your machine</b><span>Install Sionna RT, run one command, then read the files in Python.</span></a></li><li><a href="#dataset"><b>Or start from ready data</b><span>Download the 44,988 public UAV samples and check them.</span></a></li></ol></section>
+<section id="gates"><h2>Choose a city to start</h2><p class="lead">Each city opens in the generator with a base station ready. Add receivers, then download the scenario.</p><div class="cities gates"></div></section>
+<section class="make"><div><div><h2>Generate your own data</h2><p class="lead">Draw a receiver route for a channel simulation or choose a UAV flight condition for micro-Doppler generation.</p><div class="cta"><a href="#generate">City channels</a><a href="uav/index.html">UAV micro-Doppler</a></div></div><ul><li>Scene</li><li>Frequency and bandwidth</li><li>Base stations</li><li>Antenna arrays</li><li>Street or UAV route</li><li>Propagation effects</li><li>Coverage map</li><li>Versions and checksums</li></ul></div></section>
+<section class="duo"><div><h2>Start with 44,988 UAV samples</h2><p class="lead">Explore the public dataset of simulated 28 GHz echoes, spectrograms, positions and checksums.</p><div class="cta" style="margin-top:24px"><a href="#dataset">See the dataset</a></div></div><div class="pics"><img src="img/level.webp" alt="Spectrogram, level hover"><img src="img/p30.webp" alt="Spectrogram, 30 degree pitch"><img src="img/p45.webp" alt="Spectrogram, 45 degree pitch"><img src="img/blade.webp" alt="Spectrogram, single blade"></div></section>
+<section class="duo"><div><h2>Check what ran</h2><p class="lead">Keep each result with its configuration, simulator version and material properties. An example city run record is shown here.</p><div class="cta" style="margin-top:24px"><a href="#docs">Read the guide</a><a href="#benchmark">See the benchmark</a></div></div><pre class="rec" aria-label="Illustrative metadata excerpt">{
+  "data_type": "synthetic",
+  "versions": {
+    "sionna-rt": "2.2.1",
+    "mitsuba": "3.9.1"
+  },
+  "materials": {
+    "marble": {
+      "relative_permittivity": 7.07,
+      "conductivity_s_m": 0.12
+    }
+  },
+  "files_sha256": {
+    "channels.npz": "63bcef6a6fe23bc7..."
+  }
+}</pre></section>
+</div><div class="foot"></div></main>
+
+<style>
+#fade{position:fixed;inset:0;z-index:3;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .26s ease}#fade.on{opacity:1;transition-duration:.2s}#pages{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;z-index:2;scrollbar-width:thin}
+.top{min-height:62vh;display:flex;align-items:flex-end;padding:130px clamp(20px,4vw,40px) 46px;background:linear-gradient(0deg,var(--bg),var(--bg0) 45%),linear-gradient(90deg,color-mix(in srgb,var(--bg) 80%,transparent),var(--bg0) 60%)}.top>div{width:100%;max-width:1160px;margin:auto auto 0}
+.top h1{font-size:clamp(40px,6vw,84px);line-height:.97;letter-spacing:-.045em;max-width:14ch}.top p{font-size:20px;color:var(--on2);margin-top:18px;max-width:54ch}.top .cta{margin-top:26px}
+.pg{background:var(--bg)}.pg section{max-width:1240px;margin:auto;padding:clamp(40px,5vw,68px) clamp(20px,4vw,40px)}.pg h2{font-size:clamp(28px,3.2vw,42px);line-height:1.06;letter-spacing:-.03em;max-width:24ch;text-wrap:balance}.pg h3{margin:0;font-size:20px;letter-spacing:-.01em;line-height:1.25}.pg section>p,.pg .txt{max-width:68ch;color:var(--on2);margin-top:14px}.pg a{color:var(--on)}.pg pre{margin:0}.pg code{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:24px 32px;padding-block:10px}.nums b{display:block;font-size:clamp(32px,4.4vw,58px);letter-spacing:-.04em;line-height:1}.nums span{color:var(--on2);display:block;margin-top:8px;font-size:15px}
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:28px}.shots img{width:100%;aspect-ratio:1;display:block;border-radius:12px}.shots h3{margin-top:14px}.shots p{color:var(--on2);font-size:15px;margin-top:4px}
+.tb{width:100%;border-collapse:collapse;margin-top:24px}.tb th{text-align:left;font-size:14px;font-weight:600;color:var(--on3);padding:0 16px 8px 0}.tb td{padding:12px 16px 12px 0;border-top:1px solid color-mix(in srgb,var(--on) 18%,transparent);vertical-align:top}.tb td:first-child{font-weight:600}.tb td+td{color:var(--on2)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:28px 64px;align-items:start}.lim{margin:16px 0 0;padding-left:20px;color:var(--on2)}.lim li{margin-top:8px}
+.bars{display:grid;gap:16px;margin-top:26px;max-width:860px}.bars p{display:flex;justify-content:space-between;gap:16px;max-width:none}.bars i{display:block;height:20px;border-radius:4px;margin-top:6px;background:var(--rose);min-width:4px}.bars .b i{background:var(--sel)}
+.flow{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:30px 40px;counter-reset:f}.flow li{counter-increment:f}.flow li::before{content:counter(f);display:grid;place-content:center;width:38px;height:38px;border-radius:50%;background:var(--sel);color:var(--ink);font-weight:700;margin-bottom:12px}.flow p{color:var(--on2);margin-top:6px}
+.docs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;max-width:1240px;margin:auto;padding:20px clamp(20px,4vw,40px) 60px}.docs .toc{margin:0;position:sticky;top:96px;align-self:start;display:grid}.docs .toc button{border:0;background:none;color:var(--on2);text-align:left;padding:8px 0;cursor:pointer;min-height:40px}.docs .toc button:hover{color:var(--on);text-decoration:underline}.docs section{padding:0 0 56px;scroll-margin-top:96px}
+.code2{margin-top:18px}.code2 .act{margin-top:8px;background:var(--sel);color:var(--ink)}.pg pre{border:1px solid #ffffff1f}
+.duo{display:grid;grid-template-columns:1.05fr 1fr;gap:32px 64px;align-items:center}.duo .pics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo img{width:100%;aspect-ratio:1.25;object-fit:cover;border-radius:12px;display:block}
+.foot{background:color-mix(in srgb,var(--bg) 88%,#000);border-top:1px solid color-mix(in srgb,var(--on) 14%,transparent)}.foot>div{max-width:1240px;margin:auto;padding:48px clamp(20px,4vw,40px) 40px;display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:28px 40px}.foot b{display:block;margin-bottom:8px}.foot a{display:block;color:var(--on2);text-decoration:none;padding:6px 0}.foot a:hover{color:var(--on);text-decoration:underline}.foot p{color:var(--on3);font-size:14px;max-width:38ch;margin-top:8px}.foot .name{font-size:26px;letter-spacing:-.03em;font-weight:700}
+@media(max-width:860px){.top{min-height:54vh}.nums,.shots{grid-template-columns:1fr 1fr}.cols2,.flow,.docs,.duo{grid-template-columns:minmax(0,1fr)}.docs{gap:24px}.docs .toc{position:static;grid-template-columns:1fr 1fr}.foot>div{grid-template-columns:1fr 1fr}.foot>div>:first-child{grid-column:1/-1}.tb.st2 tr{display:grid;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--on) 18%,transparent)}.tb.st2 thead{display:none}.tb.st2 td{border:0;padding:2px 0}}
+</style>
+<main id="pages" tabindex="-1" hidden>
+
+<article data-page="dataset" hidden>
+<header class="top"><div><h1>A UAV dataset you can verify</h1><p>DTUAV-V1 contains 44,988 synthetic UAV returns. The Étoile schema covers 44,948 samples. The other 40 follow the earlier floor-wall schema.</p><div class="cta"><a href="https://huggingface.co/datasets/KYGOYUAN/DeepTelecom_Partial/tree/v1.0.0">Open on Hugging Face</a><a href="en/gallery/">Browse samples</a><a href="uav/index.html">Generate a UAV sample</a><a href="#flight">See the flight in 3D</a></div></div></header>
+<div class="pg">
+<section class="nums"><div><b>44,988</b><span>samples in four flight classes</span></div><div><b>140</b><span>TAR shards, 149 GB in total</span></div><div><b>2,048</b><span>snapshots in each 0.1024 s sample</span></div><div><b>28 GHz</b><span>carrier, 20 kHz sampling</span></div></section>
+<section><h2>Four simulation conditions</h2><p>Each image is a spectrogram from one published sample. Time increases from left to right over 0.1024 s. Doppler frequency increases upward.</p><div class="shots" id="shots"></div></section>
+<section><h2>What a sample holds</h2><p>Each ID links an NPZ file, a spectrogram and JSON metadata with checksums. The table describes the 32-key Étoile schema. Check tensor_schema_id before loading the 24-key legacy records.</p>
+<table class="tb st2"><thead><tr><th>Arrays in the NPZ file</th><th>What they are</th></tr></thead><tbody>
+<tr><td><code>signal_clean, signal_noisy</code></td><td>Return signal before and after added noise (20 to 40 dB SNR)</td></tr>
+<tr><td><code>csi_one_way</code></td><td>One-way channel from the base station to each scatterer, over time</td></tr>
+<tr><td><code>return_per_scatterer</code></td><td>Contribution of the body and of each blade point</td></tr>
+<tr><td><code>S_complex, S_dB, f_axis, t_axis</code></td><td>Spectrogram with its frequency and time axes</td></tr>
+<tr><td><code>positions, velocities, rotor_centers</code></td><td>Motion of every scatterer and rotor</td></tr>
+<tr><td><code>uav_positions_m, uav_velocities_m_s</code></td><td>Motion of the UAV itself, the label for localization</td></tr>
+<tr><td><code>path_counts</code></td><td>Number of ray-traced paths at each snapshot</td></tr></tbody></table></section>
+<section class="cols2"><div><h2>How it was made</h2><p class="txt">The default quadrotor uses 25 scattering points. The blade control uses one. The generator sums the weighted squares of the complex one-way channel coefficients and computes a short-time Fourier transform of the noisy return.</p><p class="txt">The default Étoile corridor spans 88.9 m at a nominal height of 70 m. A 10 m/s flight covers about 1.02 m per sample.</p></div><div><h2>Know its limits</h2><ul class="lim"><li>It is simulated data, not flight measurements.</li><li>Blades are points, not a full-wave model of a real airframe.</li><li>The public dataset has no official train, validation or test split. The benchmark is under development.</li><li>Apache-2.0 covers the repository code and documentation. The registry lists no separate data license. Confirm the terms with the publisher.</li></ul></div></section>
+<section><h2>Download and check</h2><div class="code2"><pre id="d1">git clone https://github.com/kygoyuan2004/DeepTelecom_Partial
+cd DeepTelecom_Partial
+
+# first shards only
+python scripts/download_dataset.py --output-dir DeepTelecom_Partial --start 0 --end 3
+
+# check every file against its SHA-256
+python scripts/verify_dataset.py DeepTelecom_Partial --start-shard 0 --end-shard 3 --deep
+
+# look at two samples without unpacking
+python scripts/load_webdataset.py DeepTelecom_Partial/data/v1/shards/shard-00000.tar --limit 2</pre><button class="act" data-copy="d1">Copy commands</button></div></section>
+</div></article>
+
+<article data-page="benchmark" hidden>
+<header class="top"><div><h1>DeepTelecom-Bench</h1><p>Proposed tasks for v0.1. Official splits, baselines and evaluation scripts are still in preparation.</p></div></header>
+<div class="pg">
+<section><h2>Three tasks in version 0.1</h2><table class="tb st2"><thead><tr><th>Task</th><th>You get</th><th>You predict</th><th>Scored by</th></tr></thead><tbody><tr><td>UAV localization</td><td>Channel data, camera image, path-loss image</td><td>The 3D position of the UAV</td><td>90th-percentile position error, in metres</td></tr><tr><td>Channel prediction</td><td>Past channel states along a trajectory</td><td>The next 1 and 5 states</td><td>Normalized mean square error, in dB</td></tr><tr><td>Beam selection</td><td>Position, image and partial channel data</td><td>The best beam in a codebook</td><td>Top-1 and top-3 accuracy</td></tr></tbody></table></section>
+<section><h2>The first baseline to beat</h2><p>UAV localization results from the paper, on synthetic data: 6,620 samples, split 8:1:1. The official benchmark split will be different.</p>
+<div class="bars"><h3>90th-percentile error</h3><div><p><span>Channel data only</span><b>31.05 m</b></p><i style="width:100%"></i></div><div class="b"><p><span>Channel, camera and path-loss image</span><b>2.43 m</b></p><i style="width:7.83%"></i></div><h3 style="margin-top:14px">Median error</h3><div><p><span>Channel data only</span><b>6.96 m</b></p><i style="width:22.4%"></i></div><div class="b"><p><span>Channel, camera and path-loss image</span><b>0.72 m</b></p><i style="width:2.3%"></i></div></div><div class="cta" style="margin-top:30px"><a href="#accuracy">See the error in 3D</a></div></section>
+<section class="cols2"><div><h2>Rules that keep it fair</h2><ul class="lim"><li>Splits are frozen by scene and trajectory, never sample by sample.</li><li>Splits carry the same version as the data.</li><li>Each task comes with a baseline script.</li><li>Results are sent as pull requests with a results file.</li></ul></div></div></section>
+</div></article>
+
+<article data-page="docs" hidden>
+<header class="top"><div><h1>From the map to your own data</h1><p>Select the generator that matches your experiment. Both downloads run locally. Use separate Python environments for the two simulator versions.</p><div class="cta"><a href="#generate">City channels</a><a href="uav/index.html">UAV micro-Doppler</a><a href="en/generation/">Model and assumptions</a></div></div></header>
+<div class="pg"><div class="docs"><nav class="toc" aria-label="On this page"><button data-go="q0">UAV micro-Doppler</button><button data-go="q1">City channels</button><button data-go="q2">Config file</button><button data-go="q3">Output files</button><button data-go="q4">Read it in Python</button><button data-go="q5">Map downloads</button><button data-go="q6">Questions</button></nav><div>
+<section id="q0"><h2>UAV micro-Doppler</h2>
+<p class="txt">The <a href="uav/index.html">Étoile generator</a> packages the public Python code at <a href="https://github.com/kygoyuan2004/DeepTelecom_Partial/tree/1baf5911f8e235c15593426c2ff06e6f033c634a/generator">revision 1baf591</a> with Sionna RT 2.0.1, a YAML configuration and a class selection. Choose a Bézier or straight path and one of four conditions. The preview shows the motion of the body or blade centre.</p>
+<p class="txt">Unpack the ZIP and check the motion on a computer with Python and NumPy. Run the other two commands on Linux with Conda and an NVIDIA GPU.</p>
+<div class="code2"><pre id="euav">python3 check_motion.py
+bash run.sh smoke
+bash run.sh full</pre><button class="act" data-copy="euav">Copy commands</button></div>
+<p class="txt">The smoke test uses eight snapshots. A full sample uses 2,048. Open <code>preview.html</code> in the new output directory. Its run record lists the versions, material values, settings and checksums. Compare RF results separately against a reference.</p></section>
+<section id="q1"><h2>City channels</h2>
+<p class="txt">Trace radio paths from one or more stations to a receiving antenna. A UAV here carries the receiver. Use the <a href="uav/index.html">UAV generator</a> to model echoes from its rotors.</p>
+<ul class="lim"><li>Open <a href="#generate">City channels</a>. Choose a city, place your base stations, then enter receiver coordinates, draw a route or import a CSV.</li>
+<li>Download and extract the scenario ZIP. Use a separate Python 3.10+ environment for this generator. A CPU run also requires LLVM.</li>
+<li>Run the following commands in the extracted folder.</li></ul>
+<div class="code2"><pre id="e1">python -m pip install sionna-rt==2.2.1
+python deeptelecom_generate.py config.json</pre><button class="act" data-copy="e1">Copy commands</button></div>
+<p class="txt">Read the output path printed at completion. Repeated runs use a new numbered folder. Keep the settings and metadata with each result.</p></section>
+<section id="q2"><h2>Config file</h2><table class="tb st2"><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>scene.name</code></td><td><code>etoile</code>, <code>munich</code>, <code>florence</code>, any other Sionna RT scene, or the path of your own scene XML</td></tr><tr><td><code>radio</code></td><td>Carrier frequency in GHz and bandwidth in MHz</td></tr><tr><td><code>base_stations</code></td><td>A list: name, position in metres, power in dBm, and either the point it faces (<code>look_at_m</code>) or <code>azimuth_deg</code> (from +x, counter-clockwise) and <code>downtilt_deg</code> (positive towards the ground)</td></tr><tr><td><code>base_station_antenna</code></td><td>Antenna array shared by every station</td></tr><tr><td><code>materials</code></td><td>Optional. For each material you changed: <code>relative_permittivity</code> and <code>conductivity_s_m</code>. They replace the ITU model for every surface of that material</td></tr><tr><td><code>receiver.mode</code></td><td><code>route</code>: one receiver moves through the points. <code>points</code>: one fixed receiver at each point</td></tr><tr><td><code>receiver.waypoints_m</code> or <code>positions_m</code></td><td>The points, as x, y and height in metres</td></tr><tr><td><code>receiver.speed_m_s, sample_every_s</code></td><td>For a route: speed and time between two samples</td></tr><tr><td><code>propagation</code></td><td>Bounces per path, number of rays, and which effects to include</td></tr><tr><td><code>output.coverage_map</code></td><td>Cell size and rays for the coverage map, or <code>null</code> to skip it</td></tr><tr><td><code>seed</code></td><td>Random seed, recorded with the result</td></tr></tbody></table></section>
+<section id="q3"><h2>Output files</h2><table class="tb st2"><thead><tr><th>File and array</th><th>Content</th></tr></thead><tbody><tr><td><code>channels.npz: a</code></td><td>Complex gain, shaped receiver × receiver antenna × base station × station antenna × path</td></tr><tr><td><code>channels.npz: tau_s, doppler_hz, valid</code></td><td>Delay, Doppler and a validity flag, shaped receiver × base station × path</td></tr><tr><td><code>channels.npz: path_gain_db</code></td><td>Gain of each base station at each position, averaged over antennas</td></tr><tr><td><code>channels.npz: best_station, station_position_m</code></td><td>Zero-based index of the station with highest path gain, and station coordinates. Transmit power is excluded from this ranking.</td></tr><tr><td><code>channels.npz: position_m, velocity_m_s</code></td><td>Where the receiver was and how it moved</td></tr><tr><td><code>paths.npz: vertices_m, interaction</code></td><td>Bounce points and type of each interaction</td></tr><tr><td><code>coverage.npz: path_gain, cell_centers_m</code></td><td>Coverage map of each base station in linear scale, and the centre of each cell</td></tr><tr><td><code>metadata.json</code></td><td>Your config, software versions, material values and the SHA-256 of each file</td></tr></tbody></table></section>
+<section id="q4"><h2>Read it in Python</h2><div class="code2"><pre id="e2">import numpy as np
+
+c = np.load("deeptelecom_out/channels.npz")
+print(len(c["position_m"]), "positions,", len(c["station_position_m"]), "base stations")
+print("strongest:", c["path_gain_db"].max().round(1), "dB")
+
+# Highest-gain station and its strongest path at each position
+s = c["best_station"]
+i = np.arange(len(s))
+power = (np.abs(c["a"]) ** 2).sum(axis=(1, 3))   # receiver x station x path
+best = power[i, s].argmax(axis=1)
+delay_ns = c["tau_s"][i, s, best] * 1e9</pre><button class="act" data-copy="e2">Copy code</button></div></section>
+
+<section id="q6"><h2>Questions</h2><h3 style="margin-top:18px">Is any of this measured?</h3><p class="txt">The public UAV samples and both generator outputs are synthetic. The city geometry uses geographic data.</p><h3 style="margin-top:22px">Can I use my own city?</h3><p class="txt">Yes, on your machine: put the path of a Sionna RT scene file in <code>scene.name</code>.</p><h3 style="margin-top:22px">Does it include RIS and calibration?</h3><p class="txt">These downloads use built-in scene materials. They do not include a calibrated material set or an RIS configuration.</p></section>
+</div></div></div></article>
+
+<article data-page="research" hidden>
+<header class="top"><div><h1>A differentiable twin of the wireless channel</h1><p>The paper presents DeepTelecom as one pipeline, from a 3D scene to synchronized radio and visual data, with gradients to correct the scene.</p><div class="cta"><a href="https://arxiv.org/abs/2610.14545">Read the paper</a></div></div></header>
+<div class="pg">
+<section><h2>Six stages, one scene</h2><ol class="flow"><li><h3>Scene</h3><p>LiDAR scans and open geographic data are rebuilt as detailed indoor and outdoor models.</p></li><li><h3>Materials</h3><p>Surfaces are named in Blender, and a language model maps each name to its radio properties.</p></li><li><h3>Extra elements</h3><p>Moving terminals, reconfigurable surfaces (RIS) and UAVs with spinning rotors are added.</p></li><li><h3>Ray tracing</h3><p>Sionna RT finds the paths at sub-6 GHz, millimetre-wave and sub-terahertz bands.</p></li><li><h3>Calibration</h3><p>Gradients adjust permittivity and conductivity to fit a few channel anchors.</p></li><li><h3>Outputs</h3><p>Channels, paths, coverage maps, videos, images and weather views are saved together.</p></li></ol></section>
+<section><h2>Calibration cuts the path-loss error by ten</h2><p>Error on 12 anchors kept out of the fit, at 28 GHz, with 24 anchors used for training. The reference is synthetic.</p><div class="bars"><h3>Mean path-loss error</h3><div><p><span>Standard material values</span><b>3.43 dB</b></p><i style="width:100%"></i></div><div class="b"><p><span>After calibration</span><b>0.34 dB</b></p><i style="width:10%"></i></div><h3 style="margin-top:14px">Relative delay-spread error</h3><div><p><span>Standard material values</span><b>19.4%</b></p><i style="width:100%"></i></div><div class="b"><p><span>After calibration</span><b>6.6%</b></p><i style="width:34%"></i></div></div></section>
+<section><div><h2>Cite</h2><div class="code2"><pre id="e3">@article{wang2026deeptelecom,
+  title   = {DeepTelecom: A Differentiable Multimodal Framework
+             for Channel Twinning in Dynamic Heterogeneous
+             Wireless Environments},
+  author  = {Wang, Bohao and Yuan, Tianen and Yen, William and
+             Jiang, Zehua and Huang, Chongwen and Wei, Li and
+             Zhu, Chen and He, Jiguang and Zou, Hang and
+             Bariah, Lina and Mefgouda, Brahim and
+             Bara, Anis and Shen, Yongliang and
+             Zhang, Zhaoyang and Debbah, M{\'e}rouane},
+  journal = {arXiv preprint arXiv:2610.14545},
+  year    = {2026}
+}</pre><button class="act" data-copy="e3">Copy citation</button></div></div></section>
+</div></article>
+
+<article data-page="about" hidden>
+<header class="top"><div><h1>An open project for wireless twins</h1><p>DeepTelecom builds digital twins of real places and turns them into synchronized radio and visual data that anyone can inspect and repeat.</p></div></header>
+<div class="pg">
+<section id="v1"><h2>DeepTelecom v1</h2><p>The platform release is in preparation. DTUAV-V1 v1.0.0 identifies the UAV dataset. Our release goals for the wider platform are listed below.</p><div class="flow v1"><div><h3>Install it</h3><p>Set everything up from the README.</p></div><div><h3>Reproduce it</h3><p>Run the reference scenario and compare your numbers with ours.</p></div><div><h3>Extend it</h3><p>Generate a new scenario from a config file.</p></div><div><h3>Trace it</h3><p>See the exact versions behind every sample.</p></div></div></section>
+<section id="team"><h2>Built across three universities</h2><p>Authors of the DeepTelecom paper.</p><div class="who" id="who"></div></section>
+<section id="join"><h2>Take part</h2><p>New scenes, measurement campaigns, benchmark tasks and baselines are welcome. Open an issue on GitHub to start.</p><div class="cta" style="margin-top:24px"><a href="https://github.com/kygoyuan2004/DeepTelecom_Partial/issues">Open an issue</a></div></section>
+</div></article>
+
+<div class="foot"></div>
+</main>
+
+<style>
+.say{position:fixed;left:28px;bottom:26px;max-width:470px;pointer-events:none;z-index:2}
+h1{font-size:clamp(30px,3.5vw,50px);line-height:1.04;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+.say p{margin-top:14px;color:var(--on2);max-width:44ch}
+.say .src{font-size:13px;color:var(--on3);margin-top:12px}.say .src a{color:inherit;pointer-events:auto}
+#start{pointer-events:none;margin-top:26px}#start>*{pointer-events:auto}.cta{display:flex;flex-wrap:wrap;gap:10px}.cta a{display:flex;align-items:center;min-height:50px;padding:0 24px;border-radius:99px;font-weight:600;text-decoration:none;background:var(--sel);color:var(--ink)}.cta a+a{background:var(--chip);color:var(--on)}
+#start .cities{display:flex;gap:12px;margin-top:34px}#start .city{flex:1;max-width:176px;padding:0;background:var(--chip);color:var(--on);border-radius:12px;overflow:hidden;text-align:left;outline-offset:3px;transition:transform .25s}#start .city:hover{transform:translateY(-4px)}#start .city img{height:88px}#start .city span{display:block;padding:8px 12px 10px}#start .city[aria-pressed=true]{background:var(--on);color:var(--bg)}
+[data-view=maps] .shade{background:linear-gradient(var(--bg),var(--bg0) 110px),linear-gradient(90deg,var(--bg) 6%,var(--bg0) 52%)}
+[data-view=maps] .say{max-width:640px;bottom:34px}[data-view=maps] h1{font-size:clamp(44px,6.6vw,96px);line-height:.95;letter-spacing:-.045em}[data-view=maps] .say>p{font-size:19px;max-width:42ch;margin-top:20px}
+#live{position:fixed;left:0;top:0;pointer-events:none;background:var(--tag);color:var(--tagT);padding:7px 13px;border-radius:99px;font-size:14px;white-space:nowrap;z-index:1}
+[data-view=home] #busy{display:none}
+#busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--tag);color:var(--tagT);padding:10px 18px;border-radius:99px;font-weight:600;z-index:1}
+.panel{position:fixed;right:24px;bottom:24px;width:348px;max-height:calc(100% - 100px);overflow:auto;background:#f1f3f7fc;color:var(--ink);color-scheme:light;border-radius:14px;padding:20px;z-index:2;box-shadow:0 18px 50px #0a102066}
+.panel.wide{width:min(560px,calc(100% - 48px))}[data-view=generate] .panel{width:400px}
+.tabs{margin:0 0 16px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.act{flex:1}.act.alt{background:#dde2eb;color:var(--ink)}.act:disabled{opacity:.45;cursor:default}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px;cursor:pointer}.sw input{appearance:none;width:44px;height:26px;border-radius:99px;background:#b9c2d1;position:relative;flex:none;margin:0;cursor:pointer}.sw input::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}.sw input:checked{background:var(--hot)}.sw input:checked::before{transform:translateX(18px)}
+.bst .aim td{border-top:0;padding-top:0}.bst .aim label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--soft);white-space:nowrap}.bst .aim input{height:30px;font-size:13px}.bst .aim .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mtab td:first-child i{display:block;width:14px;height:14px;border-radius:4px}.mtab input.ed{border-color:var(--sel);border-width:2px}.mcard{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #d3d9e3;font-size:14px;display:grid;grid-template-columns:14px 1fr auto;gap:4px 10px;align-items:center}.mcard i{width:14px;height:14px;border-radius:4px}.mcard span{color:var(--soft);font-size:13px;grid-column:2/4}#gimpL{display:flex;align-items:center;justify-content:center;cursor:pointer}#gbadd[aria-pressed=true],.pts .mv[aria-pressed=true]{background:var(--sel);color:#1b1408}.pts .mv{width:34px;height:34px;border:0;background:none;color:var(--soft);font-size:18px;cursor:pointer;border-radius:6px}.pts .mv:hover{background:#e7ebf2;color:var(--ink)}.bst{table-layout:fixed}.bst th:nth-child(1){width:24px}.bst th:nth-child(2),.bst th:nth-child(3){width:23%}.bst th:nth-child(4),.bst th:nth-child(5){width:17%}.bst th:nth-child(6),.bst th:nth-child(7){width:32px}.bst input{padding:0 5px;font-size:14px}.bst .x,.bst .mv{width:30px}.pts{max-height:240px;overflow:auto;margin-top:10px;border:1px solid #d3d9e3;border-radius:8px;background:#fff}.pts table{width:100%;border-collapse:collapse;font-size:13px}.pts th{position:sticky;top:0;background:#f1f3f7;color:var(--soft);font-weight:500;text-align:left;padding:6px 6px}.pts td{padding:3px 4px;border-top:1px solid #e3e7ee}.pts td:first-child{color:var(--soft);padding-left:8px;width:22px}.pts input{width:100%;height:34px;border:1px solid #aab4c6;border-radius:6px;padding:0 6px;font-size:15px;color:var(--ink);background:#fff}.pts input:invalid{border-color:var(--hot);border-width:2px}.pts .x{width:34px;height:34px;border:0;background:none;color:var(--soft);font-size:20px;cursor:pointer;border-radius:6px}.pts .x:hover{background:#e7ebf2;color:var(--ink)}.pts .e td{color:var(--soft);padding:10px 8px}.fld{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}.fld.two{grid-template-columns:1fr 1fr}.fld label{font-size:13px;color:var(--soft);display:block}.fld input,.fld select{display:block;width:100%;height:42px;border:1px solid #aab4c6;border-radius:8px;background:#fff;padding:0 10px;font-size:16px;color:var(--ink);margin-top:3px}.fld input:invalid{border-color:var(--hot);border-width:2px}
+.dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;border:0;background:#e2e7ef;border-radius:10px;padding:10px 14px;text-align:left;cursor:pointer;margin-top:8px;min-height:56px}.dl:hover{background:#d3dbe7}.dl b{font-size:15px}.dl span{font-size:13px;color:var(--soft);grid-column:1}.dl i{font-style:normal;font-size:13px;font-weight:600;grid-row:1/3;grid-column:2;align-self:center}
+.pin{position:sticky;bottom:-20px;background:#f1f3f7;margin-inline:-20px;padding:12px 20px 16px;border-top:1px solid var(--line);z-index:1}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#152036;color:#fff;padding:12px 20px;border-radius:14px;font-weight:500;z-index:9;width:max-content;max-width:calc(100% - 32px);overflow-wrap:anywhere}
+#trace{display:block;width:100%;height:120px}details summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}details pre{max-height:220px}
+.panel a{color:var(--ink);font-weight:600}
+.panel h2{font-size:15px;font-weight:600;margin-bottom:8px}
+.panel section+section{margin-top:18px}
+.seg{display:flex;background:#dde2eb;border-radius:9px;padding:3px}
+.seg button{flex:1;border:0;background:none;min-height:40px;padding:4px 6px;border-radius:7px;cursor:pointer;font-size:14px;font-weight:500;color:#3b4760}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px #15203633}
+.big b{display:block;white-space:nowrap}
+.big b{font-size:40px;line-height:1;letter-spacing:-.03em}.big b small{font-size:17px;letter-spacing:0;font-weight:500}
+.big span{display:block;font-size:15px;font-weight:600;margin-top:6px}
+dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:15px;margin-top:12px}dt{color:var(--soft)}dd{font-weight:600;text-align:right}
+#pdp{display:block;width:100%;height:112px;margin-top:4px}
+.ramp{height:10px;border-radius:5px;margin-top:4px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:4px}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+.act{border:0;background:var(--ink);color:#fff;border-radius:9px;min-height:44px;padding:0 16px;font-weight:600;cursor:pointer}
+.four{display:grid;grid-template-columns:1fr 1fr}
+.spec{display:block;width:100%;height:170px;object-fit:fill;border-radius:8px;background:#23306b}
+.run{display:flex;gap:12px;align-items:center}input[type=range]{flex:1;height:44px;accent-color:var(--hot)}
+.mat{display:grid;grid-template-columns:18px 1fr auto auto;gap:4px 12px;align-items:center;font-size:15px}
+.mat i{width:18px;height:18px;border-radius:4px}.mat>span{padding:7px 0}.mat .n{text-align:right;font-weight:600}.mat .h{color:var(--soft);font-size:13px;font-weight:400;padding:0;text-align:right}
+.mat .on{color:var(--hot);font-weight:700}
+.cmp{display:grid;gap:12px}.cmp div p{display:flex;justify-content:space-between;font-size:15px;gap:10px}.cmp b{white-space:nowrap}.cmp i{display:block;height:12px;border-radius:3px;margin-top:4px;min-width:3px}
+pre{background:#152036;color:#e8edf6;padding:14px;border-radius:9px;overflow-x:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}
+.code{position:relative}.code .act{margin-top:8px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.facts b{display:block;font-size:25px;letter-spacing:-.02em;line-height:1.15}.facts span{font-size:13px;color:var(--soft);display:block;line-height:1.35}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px}
+#fail{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;z-index:6;background:var(--night)}
+@media(max-width:1180px){body>header{gap:8px 8px}nav.main a{padding:10px 9px}}@media(max-height:760px) and (min-width:861px){[data-view=maps] h1{font-size:56px}#start .cities{margin-top:20px}#start .city img{height:60px}}
+@media(max-width:860px){
+ .sub{top:60px;left:0;right:0;transform:none;background:none;overflow-x:auto;padding:0 12px;scrollbar-width:none}.sub a{flex:none;padding:10px 13px}
+ .say{left:16px;right:16px;top:112px;bottom:auto}.say>p{display:none}h1{font-size:25px;max-width:17ch}
+ #live{display:none}#maps{left:16px;right:16px;width:auto;top:62px}
+ [data-view=maps] .say{top:auto;bottom:18px}[data-view=maps] .say>p{display:block;font-size:16px;margin-top:12px}[data-view=maps] .say>.src{display:none}[data-view=maps] h1{font-size:clamp(42px,13vw,60px);max-width:none}#start{margin-top:18px}#start .cities{gap:8px;margin-top:18px}#start .city img{height:58px}#start .city span{padding:7px 9px 8px;font-size:0}#start .city b{font-size:14px}.cta a{min-height:46px;padding:0 18px}
+ .panel,.panel.wide,[data-view=generate] .panel{left:0;right:0;bottom:0;width:auto;max-height:46%;border-radius:16px 16px 0 0;padding:16px}
+ .shade{background:linear-gradient(var(--bg) 60px,var(--bg0) 240px)}[data-view=maps] .shade{background:linear-gradient(var(--bg) 60px,var(--bg0) 180px),linear-gradient(0deg,var(--bg) 22%,var(--bg0) 62%)}
+ .facts b{font-size:20px}#pdp{height:84px}.spec{height:120px}
+}
+@media(max-width:1060px){#burger{display:block}body>header{padding:10px 16px;gap:8px}.brand{margin-right:auto}nav.main{display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;justify-content:center;padding:80px 28px 28px;margin:0;gap:0;z-index:-1}nav.main a{font-size:30px;letter-spacing:-.02em;padding:9px 14px;font-weight:600}.menu nav.main{display:flex}}@media(max-width:560px){.open,.pre{display:none!important}.brand,#mapBtn{flex:none}.top{background:linear-gradient(0deg,var(--bg),color-mix(in srgb,var(--bg) 62%,transparent) 60%,var(--bg0))}}
+</style>
+<div class="say" aria-live="polite"><h1 id="title">The city as radio sees it</h1><p id="text">DeepTelecom turns real places into wireless digital twins. Every signal path you see was computed by ray tracing.</p><p class="src" id="src" hidden></p><div id="start" hidden></div></div>
+
+<aside class="panel" id="panel" hidden>
+ <div data-v="coverage">
+  <section><h2>Base station</h2><div class="seg" id="site"></div></section>
+  <section><h2>Carrier frequency</h2><div class="seg band"></div></section>
+  <section><div class="seg tabs" id="tab"></div>
+  <div data-t="0"><div class="big"><b id="pg"></b><span id="los"></span></div>
+   <dl><dt>Rays at 28 GHz</dt><dd id="np"></dd><dt>RMS delay spread</dt><dd id="ds"></dd></dl>
+   <h2 style="margin-top:16px">Ray arrivals by delay, 28 GHz</h2><svg id="pdp" role="img" aria-label="Power of each path against its delay"></svg></div>
+  <div data-t="1" hidden><h2>Show on the street</h2><div class="seg four" id="layer"></div>
+   <div id="cutBox"><div class="run"><input type="range" id="cut" min="-150" max="-85" value="-150" aria-label="Hide signal weaker than"></div><p class="note" id="cutT" style="margin-top:0"></p></div>
+   <div class="run" style="margin-top:8px"><label for="nr" style="font-size:15px">Rays drawn</label><input type="range" id="nr" min="1" max="7" value="7"><b id="nrT">7</b></div>
+   <label class="sw">See through buildings<input type="checkbox" id="xray"></label><label class="sw">Receiver walks by itself<input type="checkbox" id="auto"></label>
+   <div class="row" style="margin-top:8px"><button class="act alt" id="topV">From above</button><button class="act alt" id="reV">Reset view</button></div></div>
+  <div data-t="2" hidden><p style="font-size:15px" id="dtT"></p><svg id="trace" role="img" aria-label="Path gain along the route"></svg><dl id="dtS"></dl><div class="row" style="margin-top:12px"><button class="act alt" id="dtC">Clear route</button><button class="act" id="dtD">Download CSV</button></div></div>
+  <div data-t="3" hidden><div id="dls"></div><p class="note">Synthetic data from Sionna RT 2.2.1. Building data © OpenStreetMap contributors.</p></div></section>
+  <section id="legend"><div class="ramp" id="ramp"></div><div class="ends"><span id="rl"></span><span id="rm"></span><span id="rh"></span></div></section>
+ </div>
+ <div data-v="generate" hidden>
+  <section><h2>Generator</h2>
+  <nav class="switcher" aria-label="Generator type"><span aria-current="page">City channels</span><a href="uav/index.html">UAV micro-Doppler →</a></nav>
+  <p class="note">A UAV here receives the signal. Choose micro-Doppler to simulate rotor echoes.</p></section>
+  <section><h2>On the map</h2><p class="note" id="gnote" style="margin-top:0">Double-click the map to start adding receiver points.</p></section>
+  <section><h2>Radio</h2><div class="fld two"><label>Frequency, GHz<input type="number" id="g-f" min="1" max="59" step="any" value="28"></label><label>Bandwidth, MHz<input type="number" id="g-bw" min="1" max="4000" step="any" value="100"></label></div></section>
+  <section><h2>Base stations</h2><div class="pts"><table class="bst"><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th>z, m</th><th>dBm</th><th aria-label="Place on the map"></th><th aria-label="Remove"></th></tr></thead><tbody id="gbst"></tbody></table></div>
+<div class="row" style="margin-top:8px"><button class="act alt" id="gbadd" aria-pressed="false">+ Add a base station</button></div>
+<div class="fld two" style="margin-top:10px"><label>Antenna rows<input type="number" id="g-r" min="1" max="32" step="1" value="4"></label><label>Columns<input type="number" id="g-c" min="1" max="32" step="1" value="4"></label></div><p class="note">Each station has its own position, power and aim. Leave azimuth and down-tilt empty to aim at the middle of the receivers. The array size is shared: Sionna RT uses one transmit array for every station. ⌖ places a station by clicking the map.</p></section>
+  <section><h2>Receivers</h2><div class="seg" id="gtype"></div><div class="seg" id="guse" style="margin-top:8px"></div>
+<div class="pts"><table><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th>z, m</th><th aria-label="Remove"></th></tr></thead><tbody id="gpts"></tbody></table></div>
+<div class="row" style="margin-top:8px"><button class="act alt" id="gadd">+ Add a point</button><label class="act alt" id="gimpL" tabindex="0" role="button">Import a file<input type="file" id="gimp" accept=".txt,.csv,.xyz,.tsv,text/plain,text/csv" hidden></label></div>
+<div class="row" style="margin-top:8px"><button class="act alt" id="gexp">Save as CSV</button><button class="act alt" id="gclr">Clear points</button></div>
+<p class="note">A file holds one point per line: x, y and z in metres, separated by commas, spaces, tabs or semicolons. Without z, the height of new points is used. Header lines are skipped.</p>
+<div class="fld" style="margin-top:10px"><label>Height of new points, m<input type="number" id="g-h" min="0.5" max="500" step="any" value="1.5"></label><label class="rt">Speed, m/s<input type="number" id="g-v" min="0.1" max="100" step="any" value="1.5"></label><label class="rt">Sample every, s<input type="number" id="g-dt" min="0.001" max="60" step="any" value="1"></label></div><p class="note" id="gpnote"></p></section>
+  <section><h2>Materials</h2><label class="sw">Show materials on the map<input type="checkbox" id="g-showmat"></label>
+<div class="mcard" id="gmcard" hidden></div>
+<div class="pts"><table class="mtab"><thead><tr><th aria-label="Colour"></th><th>Material</th><th>ε<sub>r</sub></th><th>σ, S/m</th><th aria-label="Reset"></th></tr></thead><tbody id="gmt"></tbody></table></div>
+<p class="note">Values start from the ITU models in Sionna RT at the frequency above. A changed value replaces the ITU model for every surface of that material, and is written in the config and the metadata.</p></section>
+  <section><h2>Propagation</h2><div class="fld two"><label>Bounces per path<input type="number" id="g-d" min="0" max="8" step="1" value="3"></label><label>Coverage cell, m<input type="number" id="g-cell" min="1" max="50" step="any" value="5"></label></div><label class="sw">Diffraction around edges<input type="checkbox" id="g-diff" checked></label><label class="sw">Diffuse scattering<input type="checkbox" id="g-scat"></label><label class="sw">Through walls (refraction)<input type="checkbox" id="g-refr"></label><label class="sw">Add a coverage map<input type="checkbox" id="g-cov" checked></label></section>
+  <section class="pin"><p id="gsum" role="status" style="font-weight:600"></p><div class="row" style="margin-top:10px"><button class="act" id="gdl" disabled>Download city ZIP</button></div></section><section><p class="note">Run the Python script with its JSON configuration in Sionna RT 2.2.1 for channels, paths and optional coverage. The map is a preview. Custom results are computed on your machine.</p><p class="note">The built-in scenes use synthetic radio properties. No RIS or calibrated material files are included.</p><details><summary>Show the config</summary><pre id="gcfg"></pre></details></section>
+ </div>
+ <div data-v="flight" hidden>
+  <section><a class="flight-link" id="flight-kit" href="uav/index.html">Configure this UAV flight →</a></section>
+  <section><div class="seg four" id="cls"></div></section>
+  <section class="run"><button class="act" id="play">Pause</button><input type="range" id="pos" min="0" max="1000" value="420" aria-label="Position along the corridor"></section>
+  <section><h2 id="specT"></h2><img class="spec" id="spec" alt=""><div class="ends"><span>0 ms</span><span>Time</span><span>102.4 ms</span></div></section>
+  <section><dl><dt>Samples in this class</dt><dd id="cn"></dd><dt>Path gain at the UAV, 28 GHz</dt><dd id="upg"></dd><dt>Signal paths found</dt><dd id="unp"></dd></dl><p class="note">UAV drawn larger than life. The spectrogram is one example of its class, not a reading at this exact point.</p></section>
+ </div>
+ <div data-v="materials" hidden>
+  <section><h2>Carrier frequency</h2><div class="seg band"></div></section>
+  <section><div class="mat" id="mats"></div><p class="note">Relative permittivity and conductivity at the chosen frequency, from the ITU material models in Sionna RT.</p></section>
+ </div>
+ <div data-v="accuracy" hidden>
+  <section><h2>90th-percentile 3D position error</h2><div class="cmp"><div><p><span>Channel data only</span><b>31.05 m</b></p><i style="width:100%;background:#c25a80"></i></div><div><p><span>Channel, camera and path-loss image</span><b>2.43 m</b></p><i style="width:7.83%;background:#e0702f"></i></div></div></section>
+  <section><h2>Path-loss error after calibration</h2><div class="cmp"><div><p><span>Textbook material values</span><b>3.43 dB</b></p><i style="width:100%;background:#8592ab"></i></div><div><p><span>Values fitted from 24 anchors</span><b>0.34 dB</b></p><i style="width:10%;background:#152036"></i></div></div><p class="note">Mean absolute error on 12 held-out anchors at 28 GHz.</p></section>
+  <section><p class="note">Both results are on synthetic data and come from the <a href="https://arxiv.org/abs/2610.14545">paper</a>. The spheres show the size of the error here; the experiment did not use this exact position.</p></section>
+ </div>
+</aside>
+<div id="toast" role="status" hidden></div>
+<dialog id="choose-generator" aria-labelledby="choose-heading" aria-describedby="choose-intro">
+  <div class="head"><h2 id="choose-heading">Generate synthetic data</h2><button type="button" aria-label="Close">×</button></div>
+  <p id="choose-intro">Choose a simulation. Download the code and settings here, then run them on your machine.</p>
+  <a href="#generate" id="start-city">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 28h26M7 28l5-18 5 18M9 22h6M21 28V17h6v11M6 4a9 9 0 0 0 0 12M18 4a9 9 0 0 1 0 12M9 7a4.3 4.3 0 0 0 0 6M15 7a4.3 4.3 0 0 1 0 6"/><circle cx="12" cy="10" r="1"/></svg>
+    <span><b>City channels</b><small>Place base stations and receivers in Paris, Munich or Florence. Compute paths and coverage for a pedestrian or UAV.</small><small>JSON · Sionna RT 2.2.1</small></span><i aria-hidden="true">→</i>
+  </a>
+  <a href="uav/index.html" id="start-uav">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="7" cy="7" r="4"/><circle cx="25" cy="7" r="4"/><circle cx="7" cy="25" r="4"/><circle cx="25" cy="25" r="4"/><path d="M7 7l18 18M25 7L7 25"/><rect x="12" y="12" width="8" height="8" rx="3" fill="#1b2740"/></svg>
+    <span><b>UAV micro-Doppler</b><small>Choose a flight in Paris Étoile. Simulate the body and rotor echoes and produce a spectrogram.</small><small>YAML · Sionna RT 2.0.1 · Linux + NVIDIA GPU</small></span><i aria-hidden="true">→</i>
+  </a>
+</dialog>
+
+<div id="fail" role="alert" hidden><h2>The 3D map could not start</h2><p>Check WebGL and the site files. These tools also work without the map.</p>
+<div class="cta"><a href="uav/index.html">UAV micro-Doppler</a><a href="en/index.html">UAV dataset</a><a href="en/generation/index.html">Generator guide</a></div></div>
+<script>
+function showMapFallback() { document.getElementById('fail').hidden = false; }
+addEventListener('error', e => {
+  if (e.target instanceof HTMLScriptElement) showMapFallback();
+}, true);
+</script>
+<script src="generate.js"></script>
+<script src="zip.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

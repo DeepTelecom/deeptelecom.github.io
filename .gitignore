@@ -1,0 +1,5 @@
+__pycache__/
+examples/etoile/A-bezier/
+examples/etoile/B-linear/
+examples/etoile/DeepTelecom-results*.zip
+.DS_Store

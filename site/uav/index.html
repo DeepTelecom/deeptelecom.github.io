@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generate a UAV sample · DeepTelecom</title>
+<meta name="description" content="Configure a synthetic micro-Doppler sample in Étoile. Inspect its motion and download the public DeepTelecom generator with a matching YAML file.">
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="builder.css">
+<script defer src="../zip.js"></script>
+<script defer src="bundle.js"></script>
+<script defer src="builder.js"></script>
+</head>
+<body>
+<header><nav aria-label="Main">
+<a class="brand" href="../index.html#home">DeepTelecom</a>
+<div><a href="../index.html#generate">City channels</a><a href="../en/index.html">Dataset</a><a href="../en/generation/index.html">Generator guide ↗</a></div>
+</nav></header>
+<main>
+<div class="eyebrow">Generate &nbsp; / &nbsp; Étoile, Paris</div>
+<h1>UAV micro-Doppler</h1>
+<p class="intro">Select a test flight or choose your own settings. Preview the motion, then run the downloaded code on a Linux machine with an NVIDIA GPU.</p>
+<noscript>Enable JavaScript to prepare the run package.</noscript>
+<div id="error" hidden role="alert">The generator files did not load. Keep the site folder together, then open this page again.</div>
+<div class="layout">
+<form id="options" class="panel">
+ <div class="row"><h2>Flight settings</h2><button class="link" type="reset">Reset defaults</button></div>
+ <fieldset class="pilots"><legend>Étoile test flights</legend>
+ <div class="pair"><button type="button" id="pilotA" aria-pressed="true">A · Bézier</button><button type="button" id="pilotB" aria-pressed="false">B · Straight</button></div>
+ <p class="hint" id="pilot-note" aria-live="polite">28 GHz · 30° pitch · 10 m/s · 25 points</p>
+ </fieldset>
+ <label for="condition">Flight condition</label>
+ <select id="condition">
+  <option value="pitch30_v10">30° pitch · 10 m/s</option>
+  <option value="pitch45_v10">45° pitch · 10 m/s</option>
+  <option value="level_v0">Level hover · 0 m/s</option>
+  <option value="single_blade_v0">Isolated blade · 0 m/s</option>
+ </select>
+ <label for="model" id="trajectory-label">Trajectory</label>
+ <select id="model"><option value="etoile_bezier">Étoile · cubic Bézier</option><option value="linear">Straight line · +X</option></select>
+ <div class="pair">
+  <div><label for="freq">Carrier</label><select id="freq"><option value="28">28 GHz</option><option value="10">10 GHz</option><option value="3.5">3.5 GHz</option></select></div>
+  <div><label for="density">Points per blade</label><select id="density"><option value="3">3 points</option><option value="5">5 points</option></select></div>
+ </div>
+ <p id="config-note" class="hint"></p>
+ <dl>
+  <div><dt>Base station</dt><dd>Étoile rooftop</dd></div>
+  <div><dt>Scattering points</dt><dd id="count">25</dd></div>
+  <div><dt>Full sample</dt><dd>2,048 at 20 kHz</dd></div>
+  <div><dt>Generator</dt><dd>Sionna RT 2.0.1</dd></div>
+ </dl>
+ <button id="kit" class="primary" type="button" disabled>Download run package ↓</button>
+ <div class="row extra"><button type="button" id="yaml-save">Save YAML</button><button id="csv-save" type="button">Save positions CSV</button></div>
+ <p id="status" role="status" aria-live="polite" class="hint">Includes the Python source, configuration, motion trace and launcher.</p>
+</form>
+<div class="right">
+<section class="plot">
+ <div class="row"><h2>Motion preview</h2><span class="chip">Sample 0</span></div>
+ <p id="motion-note" class="hint"></p>
+ <svg aria-label="Horizontal body displacement in metres from the starting point" role="img" viewBox="0 0 526 178" id="chart">
+  <g id="grid"></g>
+  <path id="track" fill="none" stroke="#8897b7" stroke-width="2" stroke-dasharray="4 6"/>
+  <path id="covered" fill="none" stroke="#ffd9a0" stroke-width="3.8" stroke-linecap="round"/>
+  <circle id="origin" r="5" stroke="#fff" stroke-width="2" fill="#17243c"/>
+  <g id="cursor"><circle r="13" opacity=".2" fill="#ffd9a0"/><circle r="6.5" stroke="#152036" stroke-width="2" fill="#ffd9a0"/></g>
+ </svg>
+ <div class="row"><label for="time" id="clock">Time</label><output for="time" id="step"></output></div>
+ <input aria-label="Snapshot index" id="time" type="range" min="0" max="2047" step="1" value="2047">
+ <div class="xyz"><div>X position<strong id="x"></strong></div><div>Y position<strong id="y"></strong></div><div>Altitude<strong id="z"></strong></div></div>
+</section>
+<section class="sample">
+ <img id="example" src="../img/p30.webp" alt="Example synthetic spectrogram for the 30 degree flight class">
+ <div><h2>Published example</h2><p id="example-id"></p><p class="hint">This 28 GHz spectrogram comes from the public dataset. Run the downloaded package to see your result.</p></div>
+</section>
+</div>
+</div>
+<section class="guide" id="run">
+ <h2>Run the downloaded package</h2>
+ <p>Extract the ZIP. In a terminal, change to the directory containing <code>run.sh</code>. Each GPU run creates a new folder under <code>outputs/</code>.</p>
+ <div class="steps">
+  <div><h3>01 &nbsp; Check motion</h3><p>On macOS or Linux, use Python 3.10+ with NumPy to verify all 2,048 positions. No GPU is needed.</p><code>python3 check_motion.py</code></div>
+  <div><h3>02 &nbsp; Test the GPU</h3><p>Use Linux, Conda or Miniforge and an NVIDIA GPU. The first run sets up Python 3.11 and checks eight snapshots.</p><code>bash run.sh smoke</code></div>
+  <div><h3>03 &nbsp; Generate the sample</h3><p>Run the full simulation. Open <code>preview.html</code> in the new output folder for the spectrogram, NPZ and metadata.</p><code>bash run.sh full</code></div>
+ </div>
+</section>
+<details><summary>Inspect the YAML and selected class</summary>
+ <p id="run-label"></p><pre id="yaml"></pre>
+</details>
+<details><summary>Reproducibility and model limits</summary>
+ <p>The package includes the source of the <a id="upstream" href="https://github.com/kygoyuan2004/DeepTelecom_Partial/tree/1baf5911f8e235c15593426c2ff06e6f033c634a/generator">public UAV generator at 1baf591</a>. The launcher selects one class and index 0. The YAML retains the upstream batch defaults. Run the launcher for a single sample.</p>
+ <p>Position traces use the public motion model, seed 20260708, the class offset and the default position jitter. The Bézier path starts at a seeded point along the corridor. The linear path starts near the configured origin. Absolute starting positions can therefore differ. The plot displays displacement from each start, with independent axis scales. A and B are proposed test cases. Each needs its own reference output.</p>
+ <p>The full run spans 102.4 ms with a final timestamp of 102.35 ms. The preview follows the UAV body or the centre of the isolated blade. The solver uses the built-in scene materials, one isotropic vertically polarized element on each end, and a weighted point-scatterer approximation.</p>
+ <p>The public release contains simulation data. This tool creates new experiments and checks their structure and motion. It does not certify RF accuracy or reproduce the released files byte for byte. The city workflow uses a separate channel model with arbitrary waypoints. RIS and material calibration are outside these presets.</p>
+</details>
+<footer><a href="../index.html#generate">← City channel generator</a><a href="../en/gallery/index.html">Browse public examples</a><a href="https://github.com/kygoyuan2004/DeepTelecom_Partial">GitHub ↗</a></footer>
+</main>
+</body></html>

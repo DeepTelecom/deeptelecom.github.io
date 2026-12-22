@@ -1,0 +1,31 @@
+/* Both workflows stay available on small screens and on keyboard navigation. */
+#choose-generator{color:var(--ink);background:#f1f3f7;border:0;border-radius:20px;padding:clamp(18px,4vw,34px);width:min(604px,94vw);margin:auto;max-height:92dvh;box-shadow:0 30px 100px #09112859;color-scheme:light}
+#choose-generator::backdrop{background:rgba(8,17,37,.76);backdrop-filter:blur(5px)}
+#choose-generator .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#choose-generator h2{font-size:clamp(23px,4vw,32px);letter-spacing:-.03em;margin:0}
+#choose-generator button{background:#dfe4ed;border:0;color:inherit;cursor:pointer;width:40px;height:40px;flex:none;font-size:24px;border-radius:100%}
+#choose-generator p{color:var(--soft);font-size:15px;line-height:1.48;margin:10px 0 20px}
+#choose-generator a{display:grid;grid-template-columns:46px 1fr auto;gap:16px;align-items:center;background:white;border:1px solid #d4dbe5;border-radius:14px;text-decoration:none;padding:19px 16px;color:inherit;margin-top:12px}
+#choose-generator a:hover,#choose-generator a:focus-visible{border-color:#41516e;outline:2px solid var(--ink);outline-offset:1px}
+#choose-generator a svg{width:46px;height:46px;background:#1b2740;border-radius:12px;padding:8px;stroke:#ffd9a0;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#choose-generator b{font-size:18px;font-weight:650}
+#choose-generator small{display:block;margin-top:5px;line-height:1.45;color:#526077;font-size:14px}
+#choose-generator i{font-style:normal;font-size:23px}
+.switcher{margin:0;background:#dfe4ed;border-radius:10px;padding:4px;display:grid;grid-template-columns:1fr 1.35fr;font-size:13px;gap:2px}
+.switcher>*{min-height:42px;display:flex;align-items:center;justify-content:center;padding:5px;text-align:center;border-radius:7px}
+.panel .switcher a{border-radius:7px;font-weight:550;padding:5px;color:var(--ink);text-decoration:none;white-space:normal}
+.switcher span{background:white;font-weight:650}
+.panel .switcher a:hover,.switcher a:focus-visible{background:#ffead0;color:#152036}
+.panel .flight-link{display:block;background:var(--ink);color:white;padding:11px 14px;border-radius:9px;text-align:center;font-size:14px;text-decoration:none}
+.panel .flight-link:hover{background:#354565}
+#fail p{color:#dbe2ef;margin:12px auto 24px}#fail .cta{justify-content:center}
+.make .cta a+a{background:#fff;color:var(--ink)}
+#gsum[role=status]{overflow-wrap:anywhere}
+@media(max-width:480px){
+ .panel .pin{margin-inline:-16px;padding-inline:16px;bottom:-16px}
+ .switcher{font-size:12px}
+ #choose-generator a{grid-template-columns:36px 1fr auto;padding:15px 10px;gap:10px}
+ #choose-generator a svg{width:36px;height:36px;padding:6px}
+ #choose-generator b{font-size:16px}
+ #choose-generator small{font-size:13px}
+}

@@ -1,0 +1,22 @@
+{
+  "revision": "1baf5911f8e235c15593426c2ff06e6f033c634a",
+  "repo": "https://github.com/kygoyuan2004/DeepTelecom_Partial",
+  "sha256": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "generator/README.en.md": "f54dffda96262e87625b137227224dcd356532f3fd589c8a46ad24fcdd362221",
+    "generator/README.md": "9acd02206752efa5ebdf2763b02725cebf4d7039c44e3b46a546cbb709aef462",
+    "generator/README.zh-CN.md": "eebb674bc76885d7ba4ebe512bb31e01374114834a75cf7f7e5a0c3a4e4ccf2b",
+    "generator/THIRD_PARTY_NOTICES.md": "de727238181f17289f936d00c24d2b7da0b6d4c7997e10fb5d298e329c34508e",
+    "generator/config/etoile.yaml": "7cd029d6d6a0205b690beb12e175ffd45d1aefd29a0a59630ef022dfe1b2e20e",
+    "generator/environment.yml": "4725c42eabe25f233f5d030599e701daf7b404b88f86df4a2ee45511eb171bb5",
+    "generator/requirements.txt": "6d2674ad436c57dab63e3ca5bceeb20ec2906c029c2755766b49dab463501b17",
+    "generator/scripts/preflight.py": "a6764db066c9b7ccaaf9ce76c84a097d2ea34cdde31e16b79a472aa66cae1ce2",
+    "generator/scripts/run_smoke_test.sh": "ff36ec144218b2dab75c57177bfd77f48891873d71d7464ac7fb0fea66df53b3",
+    "generator/scripts/setup_env.sh": "e0a445c740588482aa22d7f65216e70b34fb742089a047dad3c2f19d4cc2d998",
+    "generator/src/build_rt_uav_stft_dataset.py": "dd5d74b1335331691fdfa96fd441d7e10b43c8a93b2745616d8d5c52611916b8",
+    "generator/src/metadata_utils.py": "dc2beb82f31c66f0349e476d00d670b8453386bf1c4472e7d99e3e85c563a20b",
+    "generator/src/motion_utils.py": "51c37c2c7b01eeea400526cf1989e8c03717e93346b0217912a81bdc5faa3613",
+    "generator/src/stft_utils.py": "b44a00119674752e8f6664f41c527de5c958c72e87a600caa6f8b1673df05750",
+    "generator/src/verify_uav_kinematics.py": "f28c85e4ca43a4d0fe026a78e790c496d36d6aba80753a67013bbb6582bc71fc"
+  }
+}
