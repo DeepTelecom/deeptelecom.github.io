@@ -1,0 +1,96 @@
+{
+  "scene": {
+    "name": "etoile"
+  },
+  "radio": {
+    "frequency_ghz": 28,
+    "bandwidth_mhz": 100
+  },
+  "base_stations": [
+    {
+      "name": "bs1",
+      "position_m": [
+        78.9,
+        32.0,
+        29.0
+      ],
+      "power_dbm": 44,
+      "look_at_m": [
+        175.0,
+        -100.0,
+        1.5
+      ]
+    },
+    {
+      "name": "bs2",
+      "position_m": [
+        90.0,
+        -62.0,
+        8.0
+      ],
+      "power_dbm": 30,
+      "azimuth_deg": -20,
+      "downtilt_deg": 5
+    }
+  ],
+  "base_station_antenna": {
+    "rows": 4,
+    "columns": 4,
+    "pattern": "tr38901",
+    "polarization": "V"
+  },
+  "receiver": {
+    "type": "pedestrian",
+    "mode": "route",
+    "waypoints_m": [
+      [
+        123,
+        -59,
+        1.5
+      ],
+      [
+        147,
+        -83,
+        1.5
+      ],
+      [
+        179,
+        -99,
+        1.5
+      ],
+      [
+        203,
+        -123,
+        1.5
+      ],
+      [
+        227,
+        -139,
+        1.5
+      ]
+    ],
+    "speed_m_s": 1.5,
+    "sample_every_s": 4,
+    "antenna": {
+      "rows": 1,
+      "columns": 1,
+      "pattern": "iso",
+      "polarization": "V"
+    }
+  },
+  "propagation": {
+    "max_depth": 3,
+    "rays": 1000000,
+    "los": true,
+    "specular_reflection": true,
+    "diffuse_reflection": false,
+    "refraction": true,
+    "diffraction": true
+  },
+  "seed": 1,
+  "cpu_threads": 1,
+  "output": {
+    "folder": "deeptelecom_out",
+    "coverage_map": null
+  }
+}

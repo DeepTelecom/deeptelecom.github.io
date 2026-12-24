@@ -1,5 +1,5 @@
-DeepTelecom | One synthetic UAV sample in Étoile
-=================================================
+DeepTelecom | One synthetic UAV sample
+======================================
 Developed by the Digital Future Institute (DFI), Khalifa University.
 
 The scenario is in scenario.yaml. The class, sample index and pinned upstream
@@ -35,10 +35,12 @@ These checks cannot establish RF accuracy or byte equality with released data.
 For a numerical RF comparison, obtain a reference and tolerances from the team.
 Keep experimental runs separate from DTUAV-V1. The blade-only control contains
 one tip. Other presets model one UAV with a body and four two-blade rotors.
-The generator uses built-in scene materials without a calibration file.
+The generator uses the built-in scene materials. If you changed materials on the
+website, materials.json holds their values and scenario.yaml points to it.
 Single-antenna isotropic vertical polarization is fixed in this version.
 
 Source and documentation are provided with LICENSE and third-party notices.
 The license for the public data must be confirmed separately with the publishers.
 
-If you have any issue, contact mefgoudabrahim@gmail.com
+If you have any issue, contact the developer of the website, Brahim Mefgouda:
+mefgoudabrahim@gmail.com

@@ -7,8 +7,13 @@
 <meta name="description" content="Configure a synthetic micro-Doppler sample in Étoile. Inspect its motion and download the public DeepTelecom generator with a matching YAML file.">
 <link rel="icon" href="../assets/favicon.svg">
 <link rel="stylesheet" href="builder.css">
+<link rel="stylesheet" href="stations.css">
 <script defer src="../zip.js"></script>
 <script defer src="bundle.js"></script>
+<script defer src="playback.js"></script>
+<script defer src="density.js"></script>
+<script defer src="echo.js"></script>
+<script defer src="stations.js"></script>
 <script defer src="builder.js"></script>
 </head>
 <body>
@@ -19,14 +24,15 @@
 <main>
 <div class="eyebrow">Generate &nbsp; / &nbsp; Étoile, Paris</div>
 <h1>UAV micro-Doppler</h1>
-<p class="intro">Select a test flight or choose your own settings. Preview the motion, then run the downloaded code on a Linux machine with an NVIDIA GPU.</p>
+<p class="intro">Choose a path to preview the motion and echo. Run the downloaded code on a Linux machine with an NVIDIA GPU.</p>
 <noscript>Enable JavaScript to prepare the run package.</noscript>
 <div id="error" hidden role="alert">The generator files did not load. Keep the site folder together, then open this page again.</div>
 <div class="layout">
 <form id="options" class="panel">
  <div class="row"><h2>Flight settings</h2><button class="link" type="reset">Reset defaults</button></div>
- <fieldset class="pilots"><legend>Étoile test flights</legend>
+ <fieldset class="pilots"><legend>Étoile flight paths</legend>
  <div class="pair"><button type="button" id="pilotA" aria-pressed="true">A · Bézier</button><button type="button" id="pilotB" aria-pressed="false">B · Straight</button></div>
+ <button class="link" id="reference" type="button" title="30° pitch, 28 GHz and 3 points per blade">Reference settings</button>
  <p class="hint" id="pilot-note" aria-live="polite">28 GHz · 30° pitch · 10 m/s · 25 points</p>
  </fieldset>
  <label for="condition">Flight condition</label>
@@ -40,11 +46,31 @@
  <select id="model"><option value="etoile_bezier">Étoile · cubic Bézier</option><option value="linear">Straight line · +X</option></select>
  <div class="pair">
   <div><label for="freq">Carrier</label><select id="freq"><option value="28">28 GHz</option><option value="10">10 GHz</option><option value="3.5">3.5 GHz</option></select></div>
-  <div><label for="density">Points per blade</label><select id="density"><option value="3">3 points</option><option value="5">5 points</option></select></div>
+  <div class="blade-field"><label for="density">Points per blade</label>
+<span class="blade-pick"><select id="density" aria-describedby="blade-status"><option value="3" selected>3</option></select>
+</span></div>
  </div>
+ <p role="status" class="blade-status" id="blade-status" aria-atomic="true"></p>
  <p id="config-note" class="hint"></p>
+ <section id="u-stations" aria-labelledby="u-bs-heading">
+ <div class="usb-head"><div class="usb-title"><h2 id="u-bs-heading">Base stations</h2><span id="u-bs-total">1 / 16</span></div>
+ <button id="u-bs-add" type="button" aria-pressed="false" aria-describedby="u-bs-hint">+ Add a base station</button></div>
+ <div id="u-bs-tabs" role="group" aria-label="Preview station"></div>
+ <p id="u-bs-edit"></p>
+ <div class="usb-xyz">
+   <label>X (m)<input id="u-bs-x" type="number" step="any" required></label>
+   <label>Y (m)<input id="u-bs-y" type="number" step="any" required></label>
+   <label>Height (m)<input id="u-bs-z" type="number" step="any" min="1" max="300" required></label>
+ </div>
+ <div class="usb-tools">
+   <button type="button" id="u-bs-move" hidden>Move on map</button>
+   <button type="button" id="u-bs-confirm" hidden>Add at coordinates</button>
+   <button type="button" id="u-bs-remove" hidden>Remove</button>
+ </div>
+ <p id="u-bs-hint" role="status"></p>
+ </section>
  <dl>
-  <div><dt>Base station</dt><dd>Étoile rooftop</dd></div>
+  <div><dt>Echo from</dt><dd id="u-bs">BS 1</dd></div>
   <div><dt>Scattering points</dt><dd id="count">25</dd></div>
   <div><dt>Full sample</dt><dd>2,048 at 20 kHz</dd></div>
   <div><dt>Generator</dt><dd>Sionna RT 2.0.1</dd></div>
@@ -65,18 +91,25 @@
   <g id="cursor"><circle r="13" opacity=".2" fill="#ffd9a0"/><circle r="6.5" stroke="#152036" stroke-width="2" fill="#ffd9a0"/></g>
  </svg>
  <div class="row"><label for="time" id="clock">Time</label><output for="time" id="step"></output></div>
- <input aria-label="Snapshot index" id="time" type="range" min="0" max="2047" step="1" value="2047">
+ <div class="scrub"><button type="button" id="motion-play" aria-controls="chart time echo" hidden><span>Play</span></button><input aria-label="Snapshot index" id="time" type="range" min="0" max="2047" step="1" value="0"><small>40× slower</small></div>
  <div class="xyz"><div>X position<strong id="x"></strong></div><div>Y position<strong id="y"></strong></div><div>Altitude<strong id="z"></strong></div></div>
 </section>
-<section class="sample">
+<section class="plot echo-panel">
+ <div class="row"><h2>Sample echo</h2><span id="u-band" class="chip">−3.2 to +1.2 kHz</span></div>
+ <label class="usb-echo">Echo from<select id="u-bs-echo" aria-label="Echo from base station"></select></label>
+ <div id="echo-wrap" class="uspec"><canvas id="echo" width="512" height="320" role="img" aria-label="Line-of-sight micro-Doppler spectrogram"></canvas><i id="echo-line" aria-hidden="true"></i><span id="u-computing" hidden>Computing echo…</span></div>
+ <div class="row hint uax"><span>0 ms</span><span>Time</span><span>102.35 ms</span></div>
+ <p id="echo-description" class="hint"></p>
+</section>
+<details><summary>Published reference · static</summary><section class="sample">
  <img id="example" src="../img/p30.webp" alt="Example synthetic spectrogram for the 30 degree flight class">
  <div><h2>Published example</h2><p id="example-id"></p><p class="hint">This 28 GHz spectrogram comes from the public dataset. Run the downloaded package to see your result.</p></div>
-</section>
+</section></details>
 </div>
 </div>
 <section class="guide" id="run">
  <h2>Run the downloaded package</h2>
- <p>Extract the ZIP. In a terminal, change to the directory containing <code>run.sh</code>. Each GPU run creates a new folder under <code>outputs/</code>.</p>
+ <p>Extract the ZIP. In a terminal, change to the directory containing <code>run.sh</code>. For multiple stations, the commands run every station in order. Each writes to its own <code>outputs/</code> folder.</p>
  <div class="steps">
   <div><h3>01 &nbsp; Check motion</h3><p>On macOS or Linux, use Python 3.10+ with NumPy to verify all 2,048 positions. No GPU is needed.</p><code>python3 check_motion.py</code></div>
   <div><h3>02 &nbsp; Test the GPU</h3><p>Use Linux, Conda or Miniforge and an NVIDIA GPU. The first run sets up Python 3.11 and checks eight snapshots.</p><code>bash run.sh smoke</code></div>

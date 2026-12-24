@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="763.5" viewBox="383 524 800 509" role="img" aria-labelledby="title">
+<title id="title">DFI | Digital Future Institute</title>
+<defs>
+<path id="dfi" d="M393.4 532H637C772.9 532 883 642.1 883 778S772.9 1023.9 637 1023.9H393.4Q391 1023.9 391 1021.5V934C391 894 400.3 884.9 454.7 884.9H637C695.8 884.9 743.4 837.1 743.4 778S695.8 671.3 637 671.3H530C530.7 811.3 531.5 822.8 393.5 822.8Q391 822.8 391 820.4V534.4Q391 532 393.4 532Z M775.6 534.3H1169Q1171.7 534.3 1171.7 537V656Q1171.7 658.9 1169 658.9H902.2V714.3Q902.2 719.1 898.6 717.8Q897 717.3 896.6 715.3C879.7 642.4 835 577.5 774.3 539.5Q770 536.1 775.6 534.3Z M900.8 734.7Q900.4 732 903.4 732H1050.4Q1054 732 1054 735.6V839.3Q1054 843.1 1050.4 843.1H902.2V1018Q902.2 1020.9 899.3 1020.9H776.2Q770.6 1020.9 775 1017.1C866.5 956.2 918 846.7 900.8 734.7Z M1068.6 749.6C1068.6 739.2 1077 730.6 1087.6 730.6H1154.5C1165 730.6 1173.9 738.3 1173.9 749.8L1172.6 1006.7C1172.6 1017.1 1164 1025.1 1153.8 1025.1H1089.6C1078.9 1025.1 1070.8 1017.5 1070.8 1006.7Z"/>
+<clipPath id="ribbon"><path d="M393.4 532H637C772.9 532 883 642.1 883 778S772.9 1023.9 637 1023.9H393.4Q391 1023.9 391 1021.5V934C391 894 400.3 884.9 454.7 884.9H637C695.8 884.9 743.4 837.1 743.4 778S695.8 671.3 637 671.3H530C530.7 811.3 531.5 822.8 393.5 822.8Q391 822.8 391 820.4V534.4Q391 532 393.4 532Z"/></clipPath>
+<linearGradient id="wash" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#83aabb" stop-opacity="0.11"/><stop offset="0.3333333333333333" stop-color="#83aabb" stop-opacity="0.045"/><stop offset="0.6666666666666666" stop-color="#83aabb" stop-opacity="0.07"/><stop offset="1" stop-color="#83aabb" stop-opacity="0.14"/></linearGradient>
+<linearGradient id="shade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#7babbf" stop-opacity="0.28"/><stop offset="0.3333333333333333" stop-color="#7babbf" stop-opacity="0.13"/><stop offset="0.6666666666666666" stop-color="#7babbf" stop-opacity="0.03"/><stop offset="1" stop-color="#7babbf" stop-opacity="0.02"/></linearGradient>
+<linearGradient id="shade2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#7a9cab" stop-opacity="0.36"/><stop offset="0.3333333333333333" stop-color="#7a9cab" stop-opacity="0.21"/><stop offset="0.6666666666666666" stop-color="#7a9cab" stop-opacity="0.12"/><stop offset="1" stop-color="#7a9cab" stop-opacity="0.09"/></linearGradient>
+<pattern id="diagonal" width="26" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-40) scale(1.1166666666666667)"><path d="M0 2.5 Q7 2 12 2.5 T26 2.5 M0 15 Q8 15.8 13 15 T26 15" fill="none" stroke="#78a5b6" stroke-width="1.35" opacity="0.29"/><path d="M0 8.5 Q7 8.1 13 8.5 T26 8.5 M0 21 Q8 21.6 13 21 T26 21" fill="none" stroke="#87a9b7" stroke-width="1.15" opacity="0.22619999999999998"/></pattern>
+<pattern id="pen" width="26" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-54) scale(0.9500000000000001)"><path d="M0 2.5 Q7 2 12 2.5 T26 2.5 M0 15 Q8 15.8 13 15 T26 15" fill="none" stroke="#78a5b6" stroke-width="1.35" opacity="0.24"/><path d="M0 8.5 Q7 8.1 13 8.5 T26 8.5 M0 21 Q8 21.6 13 21 T26 21" fill="none" stroke="#87a9b7" stroke-width="1.15" opacity="0.1872"/></pattern>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<use xlink:href="#dfi" fill="url(#wash)"/>
+<use xlink:href="#dfi" fill="url(#diagonal)"/>
+<g clip-path="url(#ribbon)">
+<path fill="url(#shade)" d="M527.3 671.4C527.3 584.8 585.1 546.5 656 535L800 475L928 620L880 709C831.5 673.1 743 669.8 635.3 671.4Z"/>
+<path fill="url(#shade2)" d=" M637 671.3C785.3 668.4 837 679 871.4 703C822.6 698.4 773.7 700.9 735.6 737.2C713.6 695.1 686.2 671.3 637 671.3Z M734.3 820.4C737.9 860.3 811.8 868.9 868.5 860.1C849.6 880.4 788.7 890.4 637 884.9C688.7 881.6 718.6 856.5 734.3 820.4Z"/>
+<path fill="url(#pen)" d="M527.3 671.4C527.3 584.8 585.1 546.5 656 535C718.2 528.6 839 583 871 702C829.6 672.8 742.8 669.7 635.3 671.4Z M637 671.3C785.3 668.4 837 679 871.4 703C822.6 698.4 773.7 700.9 735.6 737.2C713.6 695.1 686.2 671.3 637 671.3Z M734.3 820.4C737.9 860.3 811.8 868.9 868.5 860.1C849.6 880.4 788.7 890.4 637 884.9C688.7 881.6 718.6 856.5 734.3 820.4Z"/>
+<path d="M527.3 671.4C527.3 584.8 585.1 546.5 656 535M636 671.3C772 668.2 834 676.4 871.4 703M734.3 820.4C737.9 860.3 808.9 868.7 868.5 860.1M868.5 860.1C849.6 880.4 788.7 890.4 637 884.9M871.4 703C822.6 698.4 773.7 700.9 735.6 737.2" fill="none" stroke="#8cabb9" stroke-opacity=".55" stroke-width="1.6"/>
+</g>
+<use xlink:href="#dfi" fill="none" stroke="#7095a6" stroke-width="2.55"/>
+</g>
+</svg>

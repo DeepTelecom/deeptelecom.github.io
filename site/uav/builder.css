@@ -77,3 +77,28 @@ footer{border-top:1px solid var(--line);margin-top:12px;padding:22px 0;flex-wrap
 .pilots button[aria-pressed="true"]{background:var(--ink);color:white}
 .pilots button:hover{box-shadow:inset 0 0 0 2px #615741}
 .pilots .hint{color:var(--soft)}
+.scrub{display:flex;align-items:center;gap:14px;margin:5px 0 10px}
+.scrub #time{flex:1;height:36px;margin:0}
+#motion-play{min-width:76px;min-height:42px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:14px;font-weight:650}
+.scrub small{color:var(--dim);font-size:12px;white-space:nowrap}
+
+/* One value for all blades and all snapshots. */
+.blade-field{min-width:0}
+.blade-field label{display:block}
+.blade-pick{display:flex;align-items:stretch;gap:6px}
+.blade-pick select{flex:1;min-width:0;padding-inline:6px}
+.blade-status{margin:8px 0 0;color:#475a78;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
+@media(max-width:375px){.blade-pick{gap:4px}}
+
+#options .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#options .pair>div{min-width:0}
+@media(max-width:390px){#options .pair:not(.pilots .pair){gap:6px}}
+
+
+#options .blade-status{margin-top:0}
+#echo-wrap{position:relative;border-radius:10px;overflow:hidden;line-height:0;margin-top:12px;background:#30123b}
+#echo-wrap canvas{display:block;width:100%;height:auto;aspect-ratio:2.6}
+#echo-line{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 3px #152036a6;pointer-events:none}
+@media(max-width:500px){#echo-wrap canvas{aspect-ratio:1.75}}
+
+#reference{margin-top:9px}

@@ -64,6 +64,15 @@ def main(cfg_path, check=False):
     import sionna.rt as rt
     if version("sionna-rt") != "2.2.1":
         raise SystemExit("Use sionna-rt==2.2.1 in a separate Python environment.")
+    threads = cfg.get("cpu_threads")
+    if threads:
+        # On a CPU the ray tracer splits the work over threads; with many threads the rays are
+        # gathered in another order and weak paths can change. One thread makes runs repeatable on
+        # the same machine, more slowly. Other machines or software builds can still differ a little.
+        # It has no effect on an NVIDIA GPU.
+        import drjit as dr
+        dr.set_thread_count(int(threads))
+        print(f"CPU threads: {int(threads)}")
     t0 = time.time()
     scene_src = getattr(rt.scene, name, name)
     scene = rt.load_scene(scene_src)
@@ -152,9 +161,22 @@ def main(cfg_path, check=False):
         np.savez_compressed(out / "coverage.npz", path_gain=np.array(rm.path_gain), cell_centers_m=np.array(rm.cell_centers))
         files.append("coverage.npz")
 
+    # a table anyone can open: received power = station power + path gain (isotropic receiver)
+    with open(out / "summary.csv", "w") as f:
+        f.write("receiver,x_m,y_m,z_m,base_station,path_gain_db,received_power_dbm,best_station\n")
+        for r in range(len(pos)):
+            for k, s in enumerate(stations):
+                g = float(gain[r, k])
+                ok = g > -299
+                best = ok and k == int(np.argmax(gain[r]))   # empty gain and power: no path reached this receiver
+                f.write(f"{r + 1},{pos[r][0]:.2f},{pos[r][1]:.2f},{pos[r][2]:.2f},{s.get('name', f'bs{k + 1}')},"
+                        + (f"{g:.2f},{float(s['power_dbm']) + g:.2f}" if ok else ",") + f",{'yes' if best else ''}\n")
+    files.append("summary.csv")
+    files += plots(out, pos, gain, stations, cov and np.array(rm.path_gain), cov and np.array(rm.cell_centers))
+
     sha = lambda f: hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()
     meta = {"data_type": "synthetic", "config": cfg, "base_stations": [s.get("name", f"bs{k + 1}") for k, s in enumerate(stations)], "config_sha256": sha(cfg_path),
-            "versions": {"generator": "0.2", "python": platform.python_version(),
+            "versions": {"generator": "0.4", "python": platform.python_version(),
                          **{k: version(k) for k in ("sionna-rt", "mitsuba", "drjit", "numpy")}},
             "generator_sha256": sha(__file__),
             "scene": {"name": name, "xml_sha256": sha(scene_src) if pathlib.Path(scene_src).is_file() else None,
@@ -166,6 +188,55 @@ def main(cfg_path, check=False):
             "files_sha256": {f: sha(out / f) for f in files}, "seconds": round(time.time() - t0, 1)}
     (out / "metadata.json").write_text(json.dumps(meta, indent=2))
     print(f"Done in {meta['seconds']} s: {out.resolve()}")
+
+
+
+def plots(out, pos, gain, stations, cov_gain, cov_xy):
+    """PNG pictures of the results. Skipped, with a message, if matplotlib is missing."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import matplotlib.ticker
+    except ImportError:
+        print("matplotlib is not installed: no PNG pictures, the NPZ and CSV files are complete.")
+        return []
+    names = [s.get("name", f"bs{k + 1}") for k, s in enumerate(stations)]
+    made = []
+    g = np.where(gain > -299, gain, np.nan)
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    for k, n in enumerate(names):
+        ax.plot(np.arange(1, len(pos) + 1), g[:, k], marker="o" if len(pos) <= 40 else None, ms=3, label=n)
+    ax.set_xlabel("Receiver position (row in summary.csv)")
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    ax.set_ylabel("Path gain (dB)")
+    ax.grid(alpha=.3)
+    ax.legend(frameon=False)
+    ax.set_title("Path gain per base station (synthetic)")
+    fig.tight_layout()
+    fig.savefig(out / "path_gain.png", dpi=150)
+    plt.close(fig)
+    made.append("path_gain.png")
+    if cov_gain is not None and cov_gain is not False:
+        pg = np.max(cov_gain, axis=0)
+        db = np.where(pg > 0, 10 * np.log10(np.maximum(pg, 1e-30)), np.nan)
+        xy = np.asarray(cov_xy)
+        ext = [xy[..., 0].min(), xy[..., 0].max(), xy[..., 1].min(), xy[..., 1].max()]
+        fig, ax = plt.subplots(figsize=(7.5, 6.5))
+        im = ax.imshow(db, origin="lower", extent=ext, cmap="viridis", vmin=np.nanpercentile(db, 2), vmax=np.nanmax(db))
+        fig.colorbar(im, ax=ax, label="Path gain, best station (dB)")
+        sp = np.array([s["position_m"] for s in stations], float)
+        ax.scatter(sp[:, 0], sp[:, 1], c="red", marker="^", s=60, label="Base stations")
+        ax.scatter(pos[:, 0], pos[:, 1], s=14 if len(pos) <= 200 else 3, facecolor="white", edgecolor="black", linewidth=.6, label="Receivers", zorder=3)
+        ax.set_xlabel("x (m)")
+        ax.set_ylabel("y (m)")
+        ax.legend(loc="upper right", fontsize=8)
+        ax.set_title("Coverage map (synthetic)")
+        fig.tight_layout()
+        fig.savefig(out / "coverage.png", dpi=150)
+        plt.close(fig)
+        made.append("coverage.png")
+    return made
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from check_motion import ROOT, dt
 
+SCENES = {"etoile", "munich", "florence"}   # Sionna RT built-in scenes the website offers
+
 
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -23,14 +25,15 @@ def record_materials(cfg):
     # Re-open the built-in scene at the run frequency with the same generator.
     import sionna.rt as rt
     scene, ref = dt.load_rt_scene(cfg)
-    xml = Path(rt.scene.etoile)
+    xml = Path(getattr(rt.scene, cfg["scene_name"]))
     props = {}
     for name, material in scene.radio_materials.items():
         props[str(name)] = {label: float(np.asarray(getattr(material, key)).reshape(-1)[0])
                             for key, label in (("relative_permittivity", "relative_permittivity"),
                                                ("conductivity", "conductivity_s_per_m"))}
     return {"source": ref, "scene_xml_sha256": sha(xml) if xml.is_file() else None,
-            "material_source": "Sionna RT built-in scene, no calibration override",
+            "material_source": ("Sionna RT built-in scene with the values in materials.json"
+                                if cfg.get("calibrated_materials_json") else "Sionna RT built-in scene, no calibration override"),
             "materials": props}
 
 
@@ -42,7 +45,7 @@ def check_result(out, cid, cfg, mode):
     with np.load(tensor, allow_pickle=False) as z:
         meta = json.loads(str(z["metadata_json"]))
         if (meta["class_id"] != cid or meta["num_snapshots"] != count or
-            meta["scene_name"] != "etoile" or meta["body_trajectory_model"] != cfg["body_trajectory_model"] or
+            meta["scene_name"] != cfg["scene_name"] or meta["body_trajectory_model"] != cfg["body_trajectory_model"] or
             meta["carrier_frequency_hz"] != float(cfg["carrier_frequency_hz"]) or
             meta["rt_snapshot_stride"] != (2 if mode == "smoke" else 1)):
             raise ValueError("Output metadata disagrees with the selected run")
@@ -68,8 +71,11 @@ def main(mode):
     job = json.loads((ROOT / "run.json").read_text(encoding="utf8"))
     cid = job["class_id"]
     cfg = dt.read_simple_yaml(ROOT / "scenario.yaml")
-    if cid not in dt.RT_CLASS_SPECS or cfg["scene_name"] != "etoile" or cfg["scene_xml_path"] or cfg["calibrated_materials_json"]:
-        raise SystemExit("This launcher only supports the bundled Étoile presets")
+    if cid not in dt.RT_CLASS_SPECS or cfg["scene_name"] not in SCENES or cfg["scene_xml_path"] or cfg["calibrated_materials_json"] not in ("", "materials.json"):
+        raise SystemExit("This launcher supports the built-in Étoile, Munich and Florence scenes only")
+    if cfg["calibrated_materials_json"] and not (ROOT / "materials.json").is_file():
+        raise SystemExit("scenario.yaml asks for materials.json, which is missing")
+    cfg = dt.resolve_config_paths(cfg, ROOT / "scenario.yaml")   # materials.json next to scenario.yaml
     for file, digest in job["source_sha256"].items():
         if sha(ROOT / file) != digest:
             raise SystemExit(f"Bundled source changed: {file}")
@@ -81,8 +87,9 @@ def main(mode):
     base.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix=mode + "-", dir=base))
     print(f"Output folder {out}", flush=True)
-    for name in ("run.json", "scenario.yaml", "positions.csv"):
-        shutil.copyfile(ROOT / name, out / name)
+    for name in ("run.json", "scenario.yaml", "positions.csv", "materials.json"):
+        if (ROOT / name).is_file():
+            shutil.copyfile(ROOT / name, out / name)
     cmd = [sys.executable, str(ROOT / "generator/src/build_rt_uav_stft_dataset.py"),
            "--config", str(out / "scenario.yaml"), "--root", str(out), "--classes", cid,
            "--start-index", "0", "--end-index", "0", "--max-new-samples", "1"]

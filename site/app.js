@@ -37,15 +37,168 @@ const TEXT={
  generate:['City channels','Place base stations, add receivers by clicking the map or typing their coordinates, and download everything needed to generate the data.','Double-click to start adding receivers. Drag to rotate, right-drag to move, scroll to zoom.'],
  dataset:['Dataset','',''],benchmark:['Benchmark','',''],docs:['Docs','',''],research:['Research','',''],about:['About','','']};
 const PARIS=['flight','accuracy'],PAGE={dataset:4,benchmark:3,docs:5,research:2,about:0},   // pages, and the stage of the point cloud behind their title
- ALIAS={data:'dataset',bench:'benchmark',team:'about',explore:'generate',maps:'generate',coverage:'generate',materials:'generate'};
+ ALIAS={data:'dataset',bench:'benchmark',team:'about',uav:'generate',explore:'generate',maps:'generate',coverage:'generate',materials:'generate'};
 
-const st={view:'home',city:null,site:null,band:2,cls:2,u:.42,play:!calm,pinned:false,rx:-1,look:'dusk',story:0,tab:0,layer:0,cut:-150,nr:7,auto:false,route:[],gbs:null,gtype:0};
-try{if(localStorage.dtLook in LOOK)st.look=localStorage.dtLook}catch{}
+const st={view:'home',city:null,site:null,band:2,cls:2,u:.42,play:!calm,pinned:false,rx:-1,look:'day',story:0,tab:0,layer:0,cut:-150,nr:7,auto:false,route:[],gbs:null,gtype:0};
+// Daylight is the standard look; a viewer's own choice is remembered
+try{if(localStorage.dtLook2 in LOOK)st.look=localStorage.dtLook2}catch{}
 const fail=e=>{console.error(e);$('fail').hidden=false};
 const getJ=f=>fetch(f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
 
+const press=(id,i)=>(typeof id=='string'?[$(id)]:id).forEach(e=>[...e.children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i)));
+const seg=(e,list,fn)=>e.replaceChildren(...list.map((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>fn(i);return b}));
+let tt;const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
+function save(filename,data){
+ window.dtSave(filename,data).then(n=>toast('Download requested · '+n),e=>toast(e.message||'Could not create the download. Try again.'));
+}
+const zip=window.dtZip;
+const gi=k=>$('g-'+k),gv=k=>+gi(k).value,PRE=[['1.5','1.5','1'],['70','10','0.1']],R1=v=>Math.round(v*10)/10;
+const MAXP=2000;
+// Shared city controls. Only rendering and point placement depend on the view.
+function cityControls({G0,getMap,redraw,reset,hint,near,cell,matNow,focus}){
+ let M=null;
+ const chart=window.dtGain.create();
+function setType(i){const was=st.gtype;st.gtype=i;press('gtype',i);['h','v','dt'].forEach((k,j)=>gi(k).value=PRE[i][j]);if(was!=null&&was!=i)G0.wp.forEach(p=>p[2]=+PRE[i][0]);rows();gen()}
+function setUse(i){st.guse=i;press('guse',i);all('[data-v=generate] .rt').forEach(l=>l.hidden=!!i);$('gpnote').textContent=i?'One receiver at each point. Each is computed on its own.':'One receiver follows the route. Playback speed only affects the preview.';gen()}
+// the table of receiver points: type the numbers, or click the map, or press + Add a point
+function rows(){const b=$('gpts');if(!G0.wp.length){b.innerHTML='<tr class="e"><td colspan="5">No points yet. Double-click the map to start, press + Add a point, or import a file.</td></tr>';return}
+ b.innerHTML=G0.wp.map((p,n)=>`<tr><td>${n+1}</td>${p.map((v,k)=>`<td><input type="number" step="any" ${k==2?'min="0.5" max="500"':''} value="${R1(v)}" data-n="${n}" data-k="${k}" aria-label="Point ${n+1} ${'xyz'[k]}"></td>`).join('')}<td><button class="x" data-del="${n}" aria-label="Remove point ${n+1}">×</button></td></tr>`).join('');
+ b.scrollTop=b.scrollHeight}
+$('gpts').addEventListener('input',e=>{const t=e.target;if(t.dataset.n==null)return;if(t.value==='')return gen(true);G0.wp[+t.dataset.n][+t.dataset.k]=+t.value;gen()});
+$('gpts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;G0.wp.splice(+d,1);if(!G0.wp.length){st.adding=false;hint()}rows();gen()});
+$('gadd').onclick=()=>{const w=G0.wp,l=w[w.length-1];if(w.length>=MAXP)return toast('2,000 points at most.');let p;if(l){const k=near(l[0]+12,l[1],10),c=k>=0?cell(k):null;p=c&&!st.gtype&&(c.x!==l[0]||c.y!==l[1])?[c.x,c.y,gv('h')]:[l[0]+12,l[1],l[2]]}else{const k=near(...CITY[st.city].start,12),c=k>=0?cell(k):null;p=c?[c.x,c.y,gv('h')]:[...CITY[st.city].start,gv('h')]}w.push(p);rows();gen()};
+// st.gbs: null, the index of a station to move, or 'new' for a station to add
+function arm(v){st.gbs=v;$('gbadd').setAttribute('aria-pressed',v=='new');$('gbadd').textContent=v=='new'?'Click a roof or a street…':'+ Add a base station';all('#gbst .mv').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.mv===v));hint()}
+const MAXB=16;
+function bsRows(){$('gbst').innerHTML=G0.bs.map((b,n)=>`<tr><td class="bs-id" style="--bs:${window.dtGain.byIndex(n)}">${n+1}</td>${b.map((v,k)=>`<td><input type="number" step="any" ${k==2?'min="1" max="300"':k==3?'min="-30" max="80"':''} value="${R1(v)}" data-b="${n}" data-k="${k}" aria-label="Station ${n+1} ${['x','y','height','power'][k]}"></td>`).join('')}<td><button class="mv" data-mv="${n}" aria-pressed="${st.gbs===n}" aria-label="Place station ${n+1} on the map">⌖</button></td><td>${G0.bs.length>1?`<button class="x" data-bdel="${n}" aria-label="Remove station ${n+1}">×</button>`:''}</td></tr><tr class="aim"><td></td><td colspan="6"><div class="two"><label>Azimuth°<input type="number" step="any" min="-360" max="360" placeholder="auto" value="${G0.aim[n]?.[0]??''}" data-a="${n}" data-k="0" aria-label="Station ${n+1} azimuth"></label><label>Down-tilt°<input type="number" step="any" min="-90" max="90" placeholder="auto" value="${G0.aim[n]?.[1]??''}" data-a="${n}" data-k="1" aria-label="Station ${n+1} down-tilt"></label></div></td></tr>`).join('')}
+$('gbst').addEventListener('input',e=>{const t=e.target;if(t.dataset.a!=null){const n=+t.dataset.a,a=G0.aim[n]||[null,null];a[+t.dataset.k]=t.value===''?null:+t.value;G0.aim[n]=a[0]==null&&a[1]==null?null:a;return gen(true)}if(t.dataset.b==null)return;if(t.value==='')return gen(true);G0.bs[+t.dataset.b][+t.dataset.k]=+t.value;gen()});
+$('gbst').addEventListener('click',e=>{const d=e.target.dataset;if(d.bdel!=null){G0.bs.splice(+d.bdel,1);G0.aim.splice(+d.bdel,1);arm(null);bsRows();gen()}else if(d.mv!=null)arm(st.gbs===+d.mv?null:+d.mv)});
+$('gbadd').onclick=()=>{if(st.gbs!='new'&&G0.bs.length>=MAXB)return toast(`${MAXB} base stations at most`);arm(st.gbs=='new'?null:'new')};
+// read x,y,z points from a text or CSV file
+
+function readPoints(txt){const out=[];let skip=0;for(const line of txt.split(/\r?\n/)){const t=line.trim();if(!t||t[0]=='#')continue;const v=t.split(/[\s,;]+/).filter(Boolean).map(Number);if(v.length<2||v.slice(0,3).some(x=>!Number.isFinite(x))){skip++;continue}out.push([v[0],v[1],v.length>2?v[2]:gv('h')])}return{out,skip}}
+$('gimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6)return toast('That file is too large. Keep it under 5 MB.');
+ const{out,skip}=readPoints(await f.text());if(!out.length)return toast('No x, y, z numbers were found in that file.');
+ const G=M.meta.grid,x1=G.x0+G.nx*G.step,y1=G.y0+G.ny*G.step,room=MAXP-G0.wp.length,add=out.slice(0,Math.max(0,room));let off=0;for(const p of add)if(p[0]<G.x0||p[0]>x1||p[1]<G.y0||p[1]>y1)off++;
+ G0.wp.push(...add);rows();gen();
+ toast(`Added ${add.length} point${add.length==1?'':'s'}`+(skip?`, skipped ${skip} line${skip==1?'':'s'}`:'')+(out.length>add.length?`, ${MAXP} points at most`:'')+(off?`. ${off} ${off==1?'lies':'lie'} outside the ${CITY[st.city].n} map (x ${Math.round(G.x0)} to ${Math.round(x1)}, y ${Math.round(G.y0)} to ${Math.round(y1)})`:''))};
+$('gimpL').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();$('gimp').click()}};
+$('gexp').onclick=()=>{if(!G0.wp.length)return toast('There are no points to save.');save(`DeepTelecom_points_${st.city}.csv`,'x_m,y_m,z_m\n'+G0.wp.map(p=>p.map(R1).join(',')).join('\n')+'\n')};
+function config(){const w=G0.wp,h=w.length?w.reduce((s,p)=>s+p[2]/w.length,0):gv('h'),look=w.length?w.reduce((s,p)=>[s[0]+p[0]/w.length,s[1]+p[1]/w.length],[0,0]):G0.bs[0].slice(0,2);
+ return{scene:{name:st.city},radio:{frequency_ghz:gv('f'),bandwidth_mhz:gv('bw')},
+  base_stations:G0.bs.map((b,n)=>{const a=G0.aim?.[n];return{name:`bs${n+1}`,position_m:b.slice(0,3).map(R1),power_dbm:R1(b[3]),...(a&&a[0]!=null?{azimuth_deg:R1(a[0]),downtilt_deg:R1(a[1]??0)}:{look_at_m:[...look.map(R1),R1(h)]})}}),
+  base_station_antenna:{rows:gv('r'),columns:gv('c'),pattern:'tr38901',polarization:'V'},
+  ...(Object.keys(G0.mat||{}).length?{materials:Object.fromEntries(Object.keys(G0.mat).map(n=>{const[e,s]=matNow(n);return[n,{relative_permittivity:+e.toPrecision(6),conductivity_s_m:+s.toPrecision(6)}]}))}:{}),
+  receiver:{type:st.gtype?'uav':'pedestrian',...(st.guse?{mode:'points',positions_m:w.map(p=>p.map(R1))}:{mode:'route',waypoints_m:w.map(p=>p.map(R1)),speed_m_s:gv('v'),sample_every_s:gv('dt')}),antenna:{rows:1,columns:1,pattern:'iso',polarization:'V'}},
+  propagation:{max_depth:gv('d'),rays:1000000,los:true,specular_reflection:true,diffuse_reflection:gi('scat').checked,refraction:gi('refr').checked,diffraction:gi('diff').checked},
+  seed:1,output:{folder:'deeptelecom_out',coverage_map:gi('cov').checked?{cell_m:gv('cell'),rays:10000000}:null}}}
+function gen(fromInput){M=getMap();if(!M||st.view!='generate'||M.k!==st.city)return;
+ if(G0.city!=st.city){G0.city=st.city;G0.bs=[[...M.meta.sites[Object.keys(CITY[st.city].sites)[0]],44]];G0.aim=[];G0.mat={};reset();arm(null);bsRows();G0.wp=[];st.adding=false;hint();rows()}
+ redraw(fromInput);
+ const c=config(),rx=c.receiver,w=rx.positions_m||rx.waypoints_m;
+ let L=0,duplicate=0;
+ if (!st.guse) for(let i=1;i<w.length;i++){
+  const d=Math.hypot(...w[i].map((v,k)=>v-w[i-1][k]));
+  if(!d&&!duplicate)duplicate=i;
+  L+=d;
+ }
+ const n=!w.length?0:st.guse?w.length:w.length<2?1:Math.floor(L/(rx.speed_m_s*rx.sample_every_s)+1e-9)+1;
+ const invalid=all('[data-v=generate] input').some(i=>!i.hidden&&!i.closest('[hidden]')&&(!i.checkValidity()||i.type=='number'&&i.value===''&&i.dataset.a==null));   // azimuth and down-tilt may stay empty (auto)
+ let issue='';
+ if(!w.length)issue='Add at least one receiver point.';
+ else if(invalid||!Number.isFinite(n)||w.some(p=>p.some(v=>!Number.isFinite(v))))issue='Check the coordinates and fields marked in red.';
+ else if(n>100000)issue='Increase the sampling interval to keep the route at 100,000 positions or fewer.';
+ else if(duplicate)issue='Route points '+duplicate+' and '+(duplicate+1)+' coincide at 0.1 m precision. Move or remove one.';
+ $('gsum').textContent=issue||CITY[st.city].n+', '+c.radio.frequency_ghz+' GHz, '+n.toLocaleString('en')+' receiver position'+(n>1?'s':'')+(st.guse?'':' over '+Math.round(L)+' m');
+ $('gdl').disabled=!!issue;$('gclr').disabled=!w.length;$('gcfg').textContent=window.dtUav?.on?window.dtUav.text():JSON.stringify(c,null,2);
+ if(window.dtUav?.on)hint();
+ const flight=!!window.dtUav?.on;
+ $('grcor').hidden=!(st.gtype&&!st.guse&&M.meta.uav&&!flight);
+ chart.update(c,M,issue||flight);
+ const jump=$('grjump');
+ jump.hidden=!!$('groute').hidden||!$('panel');
+ jump.textContent='View path gain for '+G0.bs.length+' station'+(G0.bs.length===1?'':'s')+' ↓';
+ const sites=CITY[st.city].sites;
+ const free=Object.keys(sites).filter(k=>(!st.gtype||k==='roof'&&M.meta.uav)&&!G0.bs.some(b=>window.dtGain.stationKey(b,M.meta)===k));
+ $('grbs').innerHTML=G0.bs.length>=MAXB?'':free.map(k=>'<button type="button" data-site="'+k+'">+ '+sites[k]+'</button>').join('');
+}
+$('grjump').onclick=()=>{
+ $('groute').scrollIntoView({block:'start'});
+ $('grplay').focus({preventScroll:true});
+};
+$('grbs').onclick=e=>{const k=e.target.dataset?.site;if(!k||G0.bs.length>=MAXB)return;G0.bs.push([...M.meta.sites[k],G0.bs[G0.bs.length-1][3]]);arm(null);bsRows();gen()};
+// a UAV receiver route on the ray-traced corridor of the dataset, served by the rooftop station
+$('grcor').onclick=()=>{const u=M?.meta.uav;if(!u)return;
+ G0.wp=u.filter((p,i)=>i%5==0||i==u.length-1).map(p=>[...p]);arm(null);st.adding=false;hint();rows();gen();
+ focus(u[u.length>>1]);};
+function placeStation(q){
+ q=q.map(R1);
+ if(st.gbs==='new'){
+  if(G0.bs.length>=MAXB)return toast('16 stations at most.');
+  G0.bs.push([...q,G0.bs.at(-1)[3]]);
+ }else if(Number.isInteger(st.gbs)&&G0.bs[st.gbs])G0.bs[st.gbs]=[...q,G0.bs[st.gbs][3]];
+ else return;
+ arm(null);bsRows();gen();
+}
+seg($('gtype'),['Pedestrian','UAV receiver'],setType);seg($('guse'),['A route','Fixed points'],setUse);
+all('[data-v=generate] .fld input,[data-v=generate] .sw input').forEach(i=>i.addEventListener('input',()=>gen(true)));
+$('gclr').onclick=()=>{G0.wp=[];st.adding=false;hint();rows();gen()};
+const scenario=async()=>{const c=config();const r=await fetch('tools/deeptelecom_generate.txt');if(!r.ok)throw Error('script');return zip([['config.json',JSON.stringify(c,null,2)],['requirements.txt','sionna-rt==2.2.1\n'],['deeptelecom_generate.py',await r.text()],['README.txt',`DeepTelecom scenario · ${CITY[c.scene.name].n}, ${c.radio.frequency_ghz} GHz
+Developed by the Digital Future Institute (DFI), Khalifa University.
+
+This folder holds:
+  config.json                your scenario: scene, frequency, base stations, receivers, materials
+  deeptelecom_generate.py    the generator that reads config.json and runs Sionna RT
+  README.txt                 this file
+
+How to run it
+1. Install Python 3.10 or later. Use a separate environment, for example:
+     python -m venv dt-env
+     source dt-env/bin/activate        (on Windows: dt-env\\Scripts\\activate)
+2. Install Sionna RT, the exact version used by DeepTelecom:
+     python -m pip install sionna-rt==2.2.1
+   Without an NVIDIA GPU, LLVM must also be installed. Small scenarios run on a laptop;
+   long routes, many bounces or large coverage maps need a GPU.
+3. Check the scenario without running the simulation (needs NumPy only):
+     python deeptelecom_generate.py config.json --check
+4. Run the simulation:
+     python deeptelecom_generate.py config.json
+   To pick a GPU:  CUDA_VISIBLE_DEVICES=0 python deeptelecom_generate.py config.json
+
+To plot every station in the website, open Load Sionna RT results and select both metadata.json and summary.csv from the same run. Keep the original settings.\n\nThe results go to the folder printed at the end. Repeated runs get a new numbered folder.
+  channels.npz   complex gain, delay and Doppler of each path, and path gain per position
+  paths.npz      bounce points and interaction types
+  coverage.npz   path gain map, if you asked for it
+  summary.csv    one row per receiver and base station: path gain (dB), received power (dBm)
+  path_gain.png  path gain at each receiver, per base station
+  coverage.png   coverage map of the best station, if you asked for it
+  metadata.json  config, software versions, material values and SHA-256 of each file
+
+5. Read the results in Python:
+     import numpy as np
+     c = np.load("deeptelecom_out/channels.npz")
+     print(c["path_gain_db"])          # receiver x base station, in dB
+
+The output is synthetic data. Scenes come with Sionna RT; building data (c) OpenStreetMap contributors.
+Paper  https://arxiv.org/abs/2610.14545
+
+If you have any issue, contact the developer of the website, Brahim Mefgouda:
+mefgoudabrahim@gmail.com
+`]])};
+$('gdl').onclick=()=>{const city=st.city;return scenario().then(z=>save(`DeepTelecom_scenario_${city}.zip`,z),()=>toast('The script did not load. Try again.'));};
+ return {gen,arm,rows,bsRows,placeStation,setType,setUse,scenario,config,chart,readPoints};
+}
+
 async function main(){
-const canvas=$('map'),R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}),PR=Math.min(devicePixelRatio,1.75);
+const canvas=$('map'),context=(/^#route(?:-(?:etoile|munich|florence))?$/.test(location.hash)||document.documentElement.dataset.start==='route')?null:canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+if(!context){
+  if(location.hash==='#uav'){
+    const fallback=$('fail').querySelector('.cta a');
+    if(fallback){location.replace(fallback.href);return;}
+  }
+  return window.dtRoutePlan({st,CITY,cityControls,getJ,bytes,toast});
+}
+const R=new THREE.WebGLRenderer({canvas,context,antialias:true,powerPreference:'high-performance'}),PR=Math.min(devicePixelRatio,1.75);
 R.setPixelRatio(PR);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 const scene=new THREE.Scene();scene.fog=new THREE.Fog('#1e2945',650,2000);
 const cam=new THREE.PerspectiveCamera(38,1,2,6000);cam.up.set(0,0,1);
@@ -173,12 +326,43 @@ const b31=ball(31.05,'#e2799d',.2),b2=ball(2.43,'#f5a35c',.75);uav.visible=false
 function placeUav(){if(!curve)return;const p=curve.getPointAt(st.u),t=curve.getTangentAt(st.u);uav.position.copy(p);uav.rotation.z=Math.atan2(t.y,t.x);body.rotation.y=CLS[st.cls].tilt*Math.PI/180;
  b31.position.copy(p);b2.position.copy(p);const k=Math.round(st.u*(UP.length-1));
  if((st.view=='flight'||st.story==4)&&k!=lastU&&cur?.uav){lastU=k;const r=rec(cur.uav,k);draw(r,V(...UP[k]));$('upg').textContent=r?num(r.tot)+' dB':'No signal';$('unp').textContent=r?r.n:0}}
-function setCls(i){st.cls=i;const c=CLS[i];press('cls',i);$('flight-kit').href='uav/index.html?condition='+['level_v0','pitch30_v10','pitch45_v10','single_blade_v0'][i];$('spec').src=`img/${c.k}.webp`;$('spec').alt=`Micro-Doppler spectrogram, ${c.n}`;$('specT').textContent=`Micro-Doppler, sample DTUAV-V1-${c.id}`;$('cn').textContent=c.c.toLocaleString('en');$('play').hidden=!c.v;
+// UAV micro-Doppler settings in Generate: the drone flies the chosen path at its class speed, tilted, rotors turning
+const showRotors=blade=>rotors.forEach((r,j)=>{r.visible=!blade||j==0;r.b2.visible=r.disc.visible=!blade});
+// a car for a receiver route on the ground, drawn twice real size
+const car=new THREE.Group();car.visible=false;scene.add(car);
+{const pm=new THREE.MeshLambertMaterial({color:'#e8553f',emissive:'#4a1c14'}),gm=new THREE.MeshLambertMaterial({color:'#cfe3f7',emissive:'#30475f'}),tm=new THREE.MeshLambertMaterial({color:'#1d2433'});
+ const bx=(x,y,z,m,px,pz)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(x,y,z),m);b.position.set(px,0,pz);car.add(b)};
+ bx(4.4,1.9,.9,pm,0,.75);bx(2.3,1.7,.75,gm,-.2,1.55);
+ for(const[x,y]of[[1.4,.95],[1.4,-.95],[-1.4,.95],[-1.4,-.95]]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.3,14),tm);wh.position.set(x,y,.38);car.add(wh)}
+ car.scale.setScalar(2)}
+// Speed belongs to the panel. The map only animates the selected receiver.
+function flyGen(dt){
+ const u=window.dtUav,m=u?.on&&u.motion();
+ car.visible=false;
+ // The panel owns the UAV's clock. Seeking or pausing either view
+ // must move the other to the same point without a second integration.
+ if(m?.pose){
+   const {point,heading}=m.pose;
+   uav.visible=true;rxDot.visible=rxRing.visible=trail.visible=false;
+   uav.scale.setScalar(1.8);showRotors(m.blade);
+   body.rotation.y=m.tilt*Math.PI/180;uav.rotation.z=heading;
+   uav.position.set(point[0],point[1],point[2]);
+   return;
+ }
+ const pose=u?.on?null:chart.tick(dt);
+ const ground=!st.gtype;
+ uav.visible=!!pose&&!ground;car.visible=!!pose&&ground;
+ rxDot.visible=rxRing.visible=trail.visible=false;
+ if(!pose)return;
+ const obj=ground?car:uav;
+ if(!ground){uav.scale.setScalar(1.8);showRotors(false);body.rotation.y=0;}
+ obj.position.set(pose.p[0],pose.p[1],ground?0:pose.p[2]);
+ obj.rotation.z=pose.heading;
+}
+function setCls(i){st.cls=i;const c=CLS[i];press('cls',i);$('flight-kit').href='#uav';$('flight-kit').onclick=()=>{const c=document.getElementById('u-cond');if(c){c.value=['level_v0','pitch30_v10','pitch45_v10','single_blade_v0'][i];c.dispatchEvent(new Event('change',{bubbles:true}))}};$('spec').src=`img/${c.k}.webp`;$('spec').alt=`Micro-Doppler spectrogram, ${c.n}`;$('specT').textContent=`Micro-Doppler, sample DTUAV-V1-${c.id}`;$('cn').textContent=c.c.toLocaleString('en');$('play').hidden=!c.v;
  rotors.forEach((r,j)=>{r.visible=c.b==4||j==0;r.b2.visible=r.disc.visible=c.b==4});placeUav()}
 
 /* ---- controls ---- */
-const press=(id,i)=>(typeof id=='string'?[$(id)]:id).forEach(e=>[...e.children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i)));
-const seg=(e,list,fn)=>e.replaceChildren(...list.map((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>fn(i);return b}));
 const bands=all('.band');let tags={};
 const LAYER=['Path gain','Line of sight','Delay spread','Ray count'],LEG=[['−150 dB','Path gain on the street','−85 dB'],['Blocked','At 28 GHz','In sight'],['0 ns','RMS delay spread, 28 GHz','300 ns'],['0','Rays within 40 dB, 28 GHz','20']];
 // layers other than path gain are painted from the ray files, one colour per receiver cell
@@ -207,11 +391,12 @@ async function setCity(k,site){if(st.city==k)return;$('gdl').disabled=true;const
  for(const s of ks)m.rays(s),m.tex(s)}
 const chooseCity=k=>{if(document.body.dataset.kind=='doc')location.hash='generate';$('maps').hidden=true;$('mapBtn').setAttribute('aria-expanded',false);if(k!='etoile'&&PARIS.includes(st.view))location.hash='generate';setCity(k).catch(fail)};
 for(const box of all('.cities'))box.replaceChildren(...Object.keys(CITY).map(k=>{const b=document.createElement('button');b.className='city';b.dataset.k=k;b.innerHTML=`<img src="img/map-${k}.webp" alt=""><span><b>${CITY[k].n}</b>${CITY[k].d}</span>`;b.onclick=()=>chooseCity(k);return b}));
+for(const link of all('a[data-city-plan]'))link.addEventListener('click',()=>{link.href='#route-'+(st.city||'etoile')});
 $('mapBtn').onclick=()=>{const o=$('maps').hidden;$('maps').hidden=!o;$('mapBtn').setAttribute('aria-expanded',o)};
 addEventListener('pointerdown',e=>{if(!$('maps').hidden&&!e.target.closest('#maps,#mapBtn')){$('maps').hidden=true;$('mapBtn').setAttribute('aria-expanded',false)}});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('maps').hidden){$('maps').hidden=true;$('mapBtn').setAttribute('aria-expanded',false);$('mapBtn').focus()}});
 const L={t:null};
-function setLook(k,now){st.look=k;try{localStorage.dtLook=k}catch{}document.documentElement.dataset.look=k;press('look',+(k=='day'));const l=LOOK[k];
+function setLook(k,now){st.look=k;try{localStorage.dtLook2=k}catch{}document.documentElement.dataset.look=k;press('look',+(k=='day'));const l=LOOK[k];
  L.t={s:l.stops.map(S),sky:l.sky.map(S),hz:S(l.haze),fog:C(l.haze),sun:C(l.sun[0]),si:l.sun[1],h:C(l.hemi[0]),hg:C(l.hemi[1]),hi:l.hemi[2],tint:V(...l.tint),win:l.win,e:C(l.edge[0]),eo:l.edge[1]};if(now)fade(1);
  intro?.look(k=='day');globe?.look(k=='day');route();rm.color.set(l.rx);pulse.material.color.set(l.pulse);pulse.material.blending=lamp.material.blending=k=='dusk'?THREE.AdditiveBlending:THREE.NormalBlending;lamp.material.color.set(k=='dusk'?'#ffdcae':'#43195c');
  $('ramp').style.background=`linear-gradient(90deg,${l.stops.map((s,i)=>s+' '+AT[i]*100+'%')})`;if(cur)setRx(st.rx);lastU=-1}
@@ -229,22 +414,12 @@ const closeMenu=()=>{document.body.classList.remove('menu');$('burger').setAttri
 $('burger').onclick=()=>$('burger').setAttribute('aria-expanded',document.body.classList.toggle('menu'));
 addEventListener('keydown',e=>{if(e.key=='Escape'){closeMenu();st.pinned=false;if(st.gbs!=null)arm(null);else if(st.adding){st.adding=false;hint()}}});
 // a click on the page you are on goes back to its top
-all('.main a,.brand').forEach(a=>a.addEventListener('click',()=>{if(a.hash=='#'+st.view||a.hash=='#home'&&st.view=='home'){closeMenu();(st.view=='home'?land:pages).scrollTo({top:0,behavior:calm?'instant':'smooth'})}}));
+all('.main a,.brand,.hlogos').forEach(a=>a.addEventListener('click',()=>{if(a.hash=='#'+st.view||a.hash=='#home'&&st.view=='home'){closeMenu();(st.view=='home'?land:pages).scrollTo({top:0,behavior:calm?'instant':'smooth'})}}));
 $('sunBtn').onclick=()=>setLook(st.look=='day'?'dusk':'day');
 $('shots').innerHTML=CLS.map(c=>`<div><img src="img/${c.k}.webp" alt="Spectrogram, ${c.n}"><h3>${c.n}</h3><p>${c.c.toLocaleString('en')} samples. Shown: DTUAV-V1-${c.id}</p></div>`).join('');
-all('.foot').forEach(f=>f.innerHTML=`<div><div><span class="name">DeepTelecom</span><p>See the signal before you build the network.</p><p>Khalifa University, Zhejiang University and Great Bay University. City scenes from Sionna RT, building data © OpenStreetMap contributors.</p></div><div><b>Make</b><a href="#generate">City channels</a><a href="uav/index.html">UAV micro-Doppler</a><a href="#flight">The UAV flight in 3D</a><a href="#accuracy">Localization error in 3D</a></div><div><b>Use</b><a href="#dataset">Dataset</a><a href="#docs">Docs</a><a href="#benchmark">Benchmark</a><a href="en/gallery/">Sample gallery</a><a href="en/generation/">UAV generator guide</a><a href="https://github.com/kygoyuan2004/DeepTelecom_Partial">GitHub</a><a href="https://huggingface.co/datasets/KYGOYUAN/DeepTelecom_Partial/tree/v1.0.0">Hugging Face</a></div><div><b>Project</b><a href="#research">Research</a><a href="#about">About and team</a><a href="https://arxiv.org/abs/2610.14545">Paper on arXiv</a><a href="zh/" lang="zh-CN">中文</a></div></div>`);
+all('.foot').forEach(f=>f.innerHTML=`<div><div><span class="name">DeepTelecom</span><p>See the signal before you build the network.</p><p>A collaboration between the Digital Future Institute at Khalifa University, Zhejiang University and Great Bay University. City scenes from Sionna RT. Building data © OpenStreetMap contributors.</p><div class="orgs"><span>Developed by</span><i class="lg dfi" role="img" aria-label="Digital Future Institute"></i><i class="lg ku" role="img" aria-label="Khalifa University"></i></div></div><div><b>Make</b><a href="#generate">City channels</a><a href="#uav">UAV micro-Doppler</a><a href="#flight">The UAV flight in 3D</a><a href="#accuracy">Localization error in 3D</a></div><div><b>Use</b><a href="#dataset">Dataset</a><a href="#docs">Docs</a><a href="#benchmark">Benchmark</a><a href="en/gallery/">Sample gallery</a><a href="en/generation/">UAV generator guide</a><a href="https://github.com/kygoyuan2004/DeepTelecom_Partial">GitHub</a><a href="https://huggingface.co/datasets/KYGOYUAN/DeepTelecom_Partial/tree/v1.0.0">Hugging Face</a></div><div><b>Project</b><a href="#research">Research</a><a href="#about">About and team</a><a href="https://arxiv.org/abs/2610.14545">Paper on arXiv</a><a href="zh/" lang="zh-CN">中文</a></div></div>`);
 
 /* ---- saving files ---- */
-let tt;const toast=s=>{$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
-function save(filename,data){
- try {
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
-  a.download=filename;document.body.append(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Download requested · '+filename);
- } catch(e) {toast('Could not create the download. Try again.')}
-}
-const zip=window.dtZip;
 const tag=()=>`${st.city}_${st.site}_${BAND[st.band].replace(' ','')}`,about=()=>({data_type:'synthetic',simulator:'Sionna RT 2.2.1',scene:st.city,base_station_m:M.meta.sites[st.site],antennas:'isotropic, vertical polarization'});
 const FILES=[
  ['Picture of this view','What you see now, without the panels','PNG',()=>{R.render(scene,cam);canvas.toBlob(b=>save(`DeepTelecom_${tag()}.png`,b))}],
@@ -281,16 +456,17 @@ const G0={bs:null,wp:[],city:null,aim:[],mat:{}};
 // ITU-R P.2040 models used by Sionna RT: permittivity a·f^b, conductivity c·f^d, f in GHz
 const ITU={concrete:[5.24,0,.0462,.7822],brick:[3.91,0,.0238,.16],wood:[1.99,0,.0047,1.0718],glass:[6.31,0,.0036,1.3394],marble:[7.074,0,.0055,.9262],metal:[1,0,1e7,0]};
 const itu=(n,f)=>{const[a,b,c,d]=ITU[n];return[a*Math.pow(f,b),c*Math.pow(f,d)]};
-const matNow=n=>{const b=itu(n,gv('f')||28),o=G0.mat?.[n];return[o?.[0]??b[0],o?.[1]??b[1]]},fmt=v=>v>=1e5?v.toExponential(0).replace('e+','e'):v>=10?v.toFixed(1):v>=.01?v.toFixed(3):v.toPrecision(2);
+const fNow=()=>window.dtUav?.on?window.dtUav.freq():gv('f')||28;   // the carrier of the generator on screen
+const matNow=n=>{const b=itu(n,fNow()),o=G0.mat?.[n];return[o?.[0]??b[0],o?.[1]??b[1]]},fmt=v=>v>=1e5?v.toExponential(0).replace('e+','e'):v>=10?v.toFixed(1):v>=.01?v.toFixed(3):v.toPrecision(2);
 function matRows(){if(!M)return;$('gmt').innerHTML=names.filter(n=>M.mats[n]).map(n=>{const[e,s]=matNow(n),ed=!!G0.mat[n];return`<tr><td><i style="background:${MAT[n][1]}"></i></td><td>${MAT[n][0]}</td><td><input type="number" step="any" min="1" max="100" value="${+e.toPrecision(4)}" data-m="${n}" data-k="0" class="${G0.mat[n]?.[0]!=null?'ed':''}" aria-label="${MAT[n][0]} permittivity"></td><td><input type="number" step="any" min="0" value="${+s.toPrecision(4)}" data-m="${n}" data-k="1" class="${G0.mat[n]?.[1]!=null?'ed':''}" aria-label="${MAT[n][0]} conductivity"></td><td>${ed?`<button class="x" data-mr="${n}" aria-label="Reset ${MAT[n][0]}">↺</button>`:''}</td></tr>`}).join('')}
 $('gmt').addEventListener('input',e=>{const t=e.target,n=t.dataset.m;if(!n||t.value===''||!t.checkValidity())return;const v=G0.mat[n]||[null,null];v[+t.dataset.k]=+t.value;G0.mat[n]=v;t.classList.add('ed');if(!t.closest('tr').querySelector('[data-mr]'))t.closest('tr').lastElementChild.innerHTML=`<button class="x" data-mr="${n}" aria-label="Reset">↺</button>`;gen(true)});
 $('gmt').addEventListener('click',e=>{const n=e.target.dataset.mr;if(!n)return;delete G0.mat[n];matRows();gen();showMat(st.mhit)});
 function showMat(i){st.mhit=i;const c=$('gmcard');if(i==null||i<0){c.hidden=true;U.uHit.value=-1;return}const n=names[i],[e,s]=matNow(n);U.uHit.value=i;c.hidden=false;
- c.innerHTML=`<i style="background:${MAT[n][1]}"></i><b>${MAT[n][0]}</b><b>${gv('f')} GHz</b><span>Relative permittivity ${fmt(e)} · conductivity ${fmt(s)} S/m${G0.mat[n]?' · changed by you':' · ITU model'}</span>`}
+ c.innerHTML=`<i style="background:${MAT[n][1]}"></i><b>${MAT[n][0]}</b><b>${fNow()} GHz</b><span>Relative permittivity ${fmt(e)} · conductivity ${fmt(s)} S/m${G0.mat[n]?' · changed by you':' · ITU model'}</span>`}
 function inspect(e){const r=canvas.getBoundingClientRect();m2.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(m2,cam);const h=ray.intersectObject(town)[0];showMat(h?M.g.attributes.mi.array[h.face.a]:ray.ray.intersectPlane(flat,hitP)?names.indexOf('concrete'):-1)}
 $('g-showmat').onchange=e=>{st.gmat=e.target.checked;if(!st.gmat)showMat(null);else $('gmcard').hidden=true;hint()};
-function route(){const g=st.view=='generate',show=g||st.view=='coverage'&&st.tab==2,w=g?G0.wp:st.route,h=g?+$('g-h').value||1.5:1.5;stops.clear();path.visible=show&&w.length>1;if(!show)return;
- const c=C(st.look=='day'?'#152036':'#ffffff');const mat=new THREE.MeshBasicMaterial({color:c}),Z=p=>g?p[2]:h,line=w.length>1&&!(g&&st.guse);path.visible=line;for(const p of w){const z=Z(p),m=new THREE.Mesh(SPH,mat);m.position.set(p[0],p[1],z);stops.add(m);if(z>5){const l=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,z,6).rotateX(Math.PI/2),m.material);l.position.set(p[0],p[1],z/2);stops.add(l)}}
+function route(){const g=st.view=='generate',ua=g&&!!window.dtUav?.on,show=g||st.view=='coverage'&&st.tab==2,w=ua?window.dtUav.path():g?G0.wp.map(p=>p.map(R1)):st.route,h=g?+$('g-h').value||1.5:1.5;stops.clear();path.visible=show&&w.length>1;if(!show)return;
+ const c=C(st.look=='day'?'#152036':'#ffffff');const mat=new THREE.MeshBasicMaterial({color:c}),Z=p=>g?p[2]:h,line=w.length>1&&(ua||!(g&&st.guse));path.visible=line;for(const p of(ua?(window.dtUav.marks?.()||[]):w)){const z=Z(p),m=new THREE.Mesh(SPH,mat);m.position.set(p[0],p[1],z);stops.add(m);if(z>5){const l=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,z,6).rotateX(Math.PI/2),m.material);l.position.set(p[0],p[1],z/2);stops.add(l)}}
  if(line){const s=[],k=[];for(let i=1;i<w.length;i++){s.push(w[i-1][0],w[i-1][1],Z(w[i-1])+.4,w[i][0],w[i][1],Z(w[i])+.4);k.push(c.r,c.g,c.b,c.r,c.g,c.b)}path.geometry.dispose();path.geometry=new LineSegmentsGeometry();path.geometry.setPositions(s);path.geometry.setColors(k)}}
 const spot=e=>{const r=canvas.getBoundingClientRect();m2.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(m2,cam);const h=ray.intersectObject(town)[0],g=ray.ray.intersectPlane(flat,V());return h&&(!g||h.distance<g.distanceTo(cam.position))?h.point:g};
 let T=[],pos=0,nextD=0;
@@ -307,113 +483,102 @@ $('dtC').onclick=()=>{st.route=[];route();trace()};
 $('dtD').onclick=()=>save(`DeepTelecom_drivetest_${tag()}.csv`,['distance_m,x_m,y_m,path_gain_db,line_of_sight_28ghz,rms_delay_spread_ns_28ghz',...T.map(p=>`${p.d.toFixed(1)},${p.x.toFixed(1)},${p.y.toFixed(1)},${p.g==null?'':p.g.toFixed(1)},${p.k<0?'':p.los},${p.ds??''}`)].join('\n'));
 
 /* ---- scenario builder ---- */
-const gi=k=>$('g-'+k),gv=k=>+gi(k).value,PRE=[['1.5','1.5','1'],['70','10','0.1']],R1=v=>Math.round(v*10)/10;
-function setType(i){const was=st.gtype;st.gtype=i;press('gtype',i);['h','v','dt'].forEach((k,j)=>gi(k).value=PRE[i][j]);if(was!=null&&was!=i)G0.wp.forEach(p=>p[2]=+PRE[i][0]);rows();gen()}
-function setUse(i){st.guse=i;press('guse',i);all('[data-v=generate] .rt').forEach(l=>l.hidden=!!i);$('gpnote').textContent=i?'One receiver at each point. Each is computed on its own.':'One receiver moves through the points in order.';gen()}
-// the table of receiver points: type the numbers, or click the map, or press + Add a point
-function rows(){const b=$('gpts');if(!G0.wp.length){b.innerHTML='<tr class="e"><td colspan="5">No points yet. Double-click the map to start, press + Add a point, or import a file.</td></tr>';return}
- b.innerHTML=G0.wp.map((p,n)=>`<tr><td>${n+1}</td>${p.map((v,k)=>`<td><input type="number" step="any" ${k==2?'min="0.5" max="500"':''} value="${R1(v)}" data-n="${n}" data-k="${k}" aria-label="Point ${n+1} ${'xyz'[k]}"></td>`).join('')}<td><button class="x" data-del="${n}" aria-label="Remove point ${n+1}">×</button></td></tr>`).join('');
- b.scrollTop=b.scrollHeight}
-$('gpts').addEventListener('input',e=>{const t=e.target;if(t.dataset.n==null||t.value==='')return;G0.wp[+t.dataset.n][+t.dataset.k]=+t.value;gen()});
-$('gpts').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;G0.wp.splice(+d,1);if(!G0.wp.length){st.adding=false;hint()}rows();gen()});
-$('gadd').onclick=()=>{const w=G0.wp,l=w[w.length-1];let p;if(l){const k=near(l[0]+12,l[1],10),c=k>=0?cell(k):null;p=c&&!st.gtype?[c.x,c.y,gv('h')]:[l[0]+12,l[1],l[2]]}else{const c=cell(near(...CITY[st.city].start,12));p=[c.x,c.y,gv('h')]}w.push(p);rows();gen()};
-// st.gbs: null, the index of a station to move, or 'new' for a station to add
-function arm(v){st.gbs=v;$('gbadd').setAttribute('aria-pressed',v=='new');$('gbadd').textContent=v=='new'?'Click a roof or a street…':'+ Add a base station';all('#gbst .mv').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.mv===v));hint()}
-const MAXB=16;
-function bsRows(){$('gbst').innerHTML=G0.bs.map((b,n)=>`<tr><td>${n+1}</td>${b.map((v,k)=>`<td><input type="number" step="any" ${k==2?'min="1" max="300"':k==3?'min="-30" max="80"':''} value="${R1(v)}" data-b="${n}" data-k="${k}" aria-label="Station ${n+1} ${['x','y','height','power'][k]}"></td>`).join('')}<td><button class="mv" data-mv="${n}" aria-pressed="${st.gbs===n}" aria-label="Place station ${n+1} on the map">⌖</button></td><td>${G0.bs.length>1?`<button class="x" data-bdel="${n}" aria-label="Remove station ${n+1}">×</button>`:''}</td></tr><tr class="aim"><td></td><td colspan="6"><div class="two"><label>Azimuth°<input type="number" step="any" min="-360" max="360" placeholder="auto" value="${G0.aim[n]?.[0]??''}" data-a="${n}" data-k="0" aria-label="Station ${n+1} azimuth"></label><label>Down-tilt°<input type="number" step="any" min="-90" max="90" placeholder="auto" value="${G0.aim[n]?.[1]??''}" data-a="${n}" data-k="1" aria-label="Station ${n+1} down-tilt"></label></div></td></tr>`).join('')}
-$('gbst').addEventListener('input',e=>{const t=e.target;if(t.dataset.a!=null){const n=+t.dataset.a,a=G0.aim[n]||[null,null];a[+t.dataset.k]=t.value===''?null:+t.value;G0.aim[n]=a[0]==null&&a[1]==null?null:a;return gen(true)}if(t.dataset.b==null||t.value==='')return;G0.bs[+t.dataset.b][+t.dataset.k]=+t.value;gen()});
-$('gbst').addEventListener('click',e=>{const d=e.target.dataset;if(d.bdel!=null){G0.bs.splice(+d.bdel,1);G0.aim.splice(+d.bdel,1);arm(null);bsRows();gen()}else if(d.mv!=null)arm(st.gbs===+d.mv?null:+d.mv)});
-$('gbadd').onclick=()=>{if(st.gbs!='new'&&G0.bs.length>=MAXB)return toast(`${MAXB} base stations at most`);arm(st.gbs=='new'?null:'new')};
 const bsG=new THREE.Group();scene.add(bsG);
-function drawBS(){bsG.clear();G0.bs.slice(1).forEach(b=>{const l=lamp.clone(),m=mast.clone();l.position.set(b[0],b[1],b[2]);m.scale.z=b[2]<15?b[2]:3;m.position.set(b[0],b[1],b[2]-m.scale.z/2);bsG.add(l,m)})}
-function hint(){$('gnote').textContent=st.gbs!=null?'The next click places the base station. Press Esc to cancel.':st.gmat?'Click a building to see its material. Turn off Show materials to add points again.':st.adding?'Click to add more points. Press Esc to stop.':'Double-click the map to start adding receiver points.'}
-// read x,y,z points from a text or CSV file
-const MAXP=2000;
-function readPoints(txt){const out=[];let skip=0;for(const line of txt.split(/\r?\n/)){const t=line.trim();if(!t||t[0]=='#')continue;const v=t.split(/[\s,;]+/).filter(Boolean).map(Number);if(v.length<2||v.slice(0,3).some(x=>!Number.isFinite(x))){skip++;continue}out.push([v[0],v[1],v.length>2?v[2]:gv('h')])}return{out,skip}}
-$('gimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6)return toast('That file is too large. Keep it under 5 MB.');
- const{out,skip}=readPoints(await f.text());if(!out.length)return toast('No x, y, z numbers were found in that file.');
- const G=M.meta.grid,x1=G.x0+G.nx*G.step,y1=G.y0+G.ny*G.step,room=MAXP-G0.wp.length,add=out.slice(0,Math.max(0,room));let off=0;for(const p of add)if(p[0]<G.x0||p[0]>x1||p[1]<G.y0||p[1]>y1)off++;
- G0.wp.push(...add);rows();gen();
- toast(`Added ${add.length} point${add.length==1?'':'s'}`+(skip?`, skipped ${skip} line${skip==1?'':'s'}`:'')+(out.length>add.length?`, ${MAXP} points at most`:'')+(off?`. ${off} ${off==1?'lies':'lie'} outside the ${CITY[st.city].n} map (x ${Math.round(G.x0)} to ${Math.round(x1)}, y ${Math.round(G.y0)} to ${Math.round(y1)})`:''))};
-$('gimpL').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();$('gimp').click()}};
-$('gexp').onclick=()=>{if(!G0.wp.length)return toast('There are no points to save.');save(`DeepTelecom_points_${st.city}.csv`,'x_m,y_m,z_m\n'+G0.wp.map(p=>p.map(R1).join(',')).join('\n')+'\n')};
-function config(){const w=G0.wp,h=w.length?w.reduce((s,p)=>s+p[2]/w.length,0):gv('h'),look=w.length?w.reduce((s,p)=>[s[0]+p[0]/w.length,s[1]+p[1]/w.length],[0,0]):G0.bs[0].slice(0,2);
- return{scene:{name:st.city},radio:{frequency_ghz:gv('f'),bandwidth_mhz:gv('bw')},
-  base_stations:G0.bs.map((b,n)=>{const a=G0.aim?.[n];return{name:`bs${n+1}`,position_m:b.slice(0,3).map(R1),power_dbm:R1(b[3]),...(a&&a[0]!=null?{azimuth_deg:R1(a[0]),downtilt_deg:R1(a[1]??0)}:{look_at_m:[...look.map(R1),R1(h)]})}}),
-  base_station_antenna:{rows:gv('r'),columns:gv('c'),pattern:'tr38901',polarization:'V'},
-  ...(Object.keys(G0.mat||{}).length?{materials:Object.fromEntries(Object.keys(G0.mat).map(n=>{const[e,s]=matNow(n);return[n,{relative_permittivity:+e.toPrecision(6),conductivity_s_m:+s.toPrecision(6)}]}))}:{}),
-  receiver:{type:st.gtype?'uav':'pedestrian',...(st.guse?{mode:'points',positions_m:w.map(p=>p.map(R1))}:{mode:'route',waypoints_m:w.map(p=>p.map(R1)),speed_m_s:gv('v'),sample_every_s:gv('dt')}),antenna:{rows:1,columns:1,pattern:'iso',polarization:'V'}},
-  propagation:{max_depth:gv('d'),rays:1000000,los:true,specular_reflection:true,diffuse_reflection:gi('scat').checked,refraction:gi('refr').checked,diffraction:gi('diff').checked},
-  seed:1,output:{folder:'deeptelecom_out',coverage_map:gi('cov').checked?{cell_m:gv('cell'),rays:10000000}:null}}}
-function gen(fromInput){if(!M||st.view!='generate'||!M.meta.sites[Object.keys(CITY[st.city].sites)[0]])return;
- if(G0.city!=st.city){G0.city=st.city;G0.bs=[[...M.meta.sites[Object.keys(CITY[st.city].sites)[0]],44]];G0.aim=[];G0.mat={};showMat(null);arm(null);bsRows();G0.wp=[];st.adding=false;hint();rows()}
- if(!fromInput||!document.activeElement?.closest('#gmt'))matRows();if(st.mhit!=null&&st.gmat)showMat(st.mhit);
- const b=G0.bs[0];lamp.position.set(...b);mast.scale.z=b[2]<15?b[2]:3;mast.position.set(b[0],b[1],b[2]-mast.scale.z/2);drawBS();route();
- const c=config(),rx=c.receiver,w=rx.positions_m||rx.waypoints_m;
- let L=0,duplicate=0;
- if (!st.guse) for(let i=1;i<w.length;i++){
-  const d=Math.hypot(...w[i].map((v,k)=>v-w[i-1][k]));
-  if(!d&&!duplicate)duplicate=i;
-  L+=d;
- }
- const n=!w.length?0:st.guse?w.length:w.length<2?1:Math.floor(L/(rx.speed_m_s*rx.sample_every_s)+1e-9)+1;
- const invalid=all('[data-v=generate] input').some(i=>!i.hidden&&!i.closest('[hidden]')&&(!i.checkValidity()||i.type=='number'&&i.value===''));
- let issue='';
- if(!w.length)issue='Add at least one receiver point.';
- else if(invalid||!Number.isFinite(n)||w.some(p=>p.some(v=>!Number.isFinite(v))))issue='Check the coordinates and fields marked in red.';
- else if(n>100000)issue='Increase the sampling interval to keep the route at 100,000 positions or fewer.';
- else if(duplicate)issue='Route points '+duplicate+' and '+(duplicate+1)+' coincide at 0.1 m precision. Move or remove one.';
- $('gsum').textContent=issue||CITY[st.city].n+', '+c.radio.frequency_ghz+' GHz, '+n.toLocaleString('en')+' receiver position'+(n>1?'s':'')+(st.guse?'':' over '+Math.round(L)+' m');
- $('gdl').disabled=!!issue;$('gclr').disabled=!w.length;$('gcfg').textContent=JSON.stringify(c,null,2);
+const uTags=$('u-bs-tags');
+let labels=[];
+function drawBS(){
+  bsG.clear();
+  const flight=window.dtUav?.on, editor=flight?window.dtUav.stations:null;
+  const list=flight?editor.list:G0.bs;
+  for(const b of list.slice(1)){
+    const l=lamp.clone(),m=mast.clone();
+    l.position.set(b[0],b[1],b[2]);m.scale.z=b[2]<15?b[2]:3;
+    m.position.set(b[0],b[1],b[2]-m.scale.z/2);bsG.add(l,m);
+  }
+  uTags.hidden=!flight;
+  if(!flight)return;
+  if(labels.length!==list.length){
+    labels=list.map((_,i)=>{
+      const el=document.createElement('button');
+      el.type='button';el.textContent='BS '+(i+1);
+      el.setAttribute('aria-label','Preview echo from BS '+(i+1));
+      el.onclick=()=>editor.choose(i);
+      return {el,point:V()};
+    });
+    uTags.replaceChildren(...labels.map(tag=>tag.el));
+  }
+  labels.forEach(({el,point},i)=>{
+    point.set(...list[i]);el.setAttribute('aria-pressed',String(i===editor.index));
+    el.disabled=editor.pending;
+  });
 }
-function placeBS(e){const p=spot(e);if(!p||!M)return;const q=[p.x,p.y,p.z>2?p.z+3:8];if(st.gbs=='new')G0.bs.push([...q,G0.bs[G0.bs.length-1][3]]);else G0.bs[st.gbs]=[...q,G0.bs[st.gbs][3]];arm(null);bsRows();gen()}
+function hint(){if(window.dtUav?.on){
+   $('gnote').textContent=st.gmat&&!window.dtUav.stations.pending?
+     'Turn off Show materials to draw the flight. You can still place a base station.':window.dtUav.hint();return
+ }$('gnote').textContent=st.gbs!=null?'The next click places the base station. Press Esc to cancel.':st.gmat?'Click a building to see its material. Turn off Show materials to add points again.':st.adding?'Click to add more points. Press Esc to stop.':'Double-click the map to start adding receiver points.'}
+function redrawCity(fromInput){
+ if(!fromInput||!document.activeElement?.closest('#gmt'))matRows();if(st.mhit!=null&&st.gmat)showMat(st.mhit);
+ if(window.dtUav?.on)window.dtUav.sync(st.city);
+ const b=window.dtUav?.on?window.dtUav.stations.list[0]:G0.bs[0];lamp.position.set(b[0],b[1],b[2]);mast.scale.z=b[2]<15?b[2]:3;mast.position.set(b[0],b[1],b[2]-mast.scale.z/2);drawBS();route();
+}
+const {gen,arm,rows,bsRows,placeStation,setType,setUse,scenario,chart}=cityControls({
+ G0,getMap:()=>M,redraw:redrawCity,reset:()=>showMat(null),hint,near,cell,matNow,
+ focus:c=>{fly={a:cam.position.clone(),b:V(c[0]+120,c[1]-230,c[2]+150),c:ctl.target.clone(),d:V(c[0],c[1],c[2]*.6),s:performance.now(),ms:1300};}
+});
+function placeBS(e){const p=spot(e);if(p&&M)placeStation([p.x,p.y,p.z>2?p.z+3:8]);}
 function addPoint(e){const p=spot(e);if(!p||!M)return;if(G0.wp.length>=MAXP)return toast(`${MAXP} points at most`);const k=near(p.x,p.y);if(!st.gtype&&(k<0||p.z>2))return toast('Click a street to add a person there');const q=st.gtype?p:cell(k);G0.wp.push([q.x,q.y,gv('h')]);rows();gen();return true}
 // a double-click starts adding points; after that each click adds one, until Esc
-let tap=null;function place(e){if(st.gbs!=null)return placeBS(e);if(st.gmat)return inspect(e);const t=performance.now(),again=tap&&t-tap.t<450&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<24;
+let tap=null;function place(e){
+ const u=window.dtUav;
+ if(u?.on){
+   if(!M||M.k!==st.city)return;
+   if(u.stations.pending){
+     const p=spot(e);
+     if(!p)return toast('Choose a roof or a street inside the map.');
+     u.stations.place([p.x,p.y,p.z>2?p.z+3:8]);
+     return;
+   }
+   if(st.gmat)return inspect(e);
+   const p=spot(e);
+   if(p)u.click([R1(p.x),R1(p.y)]);
+   return;
+ }
+ if(st.gbs!=null)return placeBS(e);if(st.gmat)return inspect(e);const t=performance.now(),again=tap&&t-tap.t<450&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<24;
  if(!st.adding){if(again){tap=null;if(addPoint(e)){st.adding=true;hint()}}else tap={t,x:e.clientX,y:e.clientY};return}
  if(again)return;tap={t,x:e.clientX,y:e.clientY};addPoint(e)}
-seg($('tab'),['Signal','Layers','Drive','Save'],setTab);seg($('layer'),LAYER,setLayer);seg($('gtype'),['Pedestrian','UAV receiver'],setType);seg($('guse'),['A route','Fixed points'],setUse);
-all('[data-v=generate] .fld input,[data-v=generate] .sw input').forEach(i=>i.addEventListener('input',()=>gen(true)));
-$('gclr').onclick=()=>{G0.wp=[];st.adding=false;hint();rows();gen()};
-const scenario=async()=>{const c=config();const r=await fetch('tools/deeptelecom_generate.txt');if(!r.ok)throw Error('script');return zip([['config.json',JSON.stringify(c,null,2)],['requirements.txt','sionna-rt==2.2.1\n'],['deeptelecom_generate.py',await r.text()],['README.txt',`DeepTelecom scenario · ${CITY[c.scene.name].n}, ${c.radio.frequency_ghz} GHz
+seg($('tab'),['Signal','Layers','Drive','Save'],setTab);seg($('layer'),LAYER,setLayer);
+// the reference scenario: fixed inputs, published results and a script that compares a new run with them
+const refKit=async()=>{const T=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f);return r.text()};
+ const[cfg,gen,cmp,ref,sum]=await Promise.all(['reference/config.json','tools/deeptelecom_generate.txt','reference/compare.txt','reference/reference.json','reference/summary.csv'].map(T));
+ return zip([['config.json',cfg],['deeptelecom_generate.py',gen],['compare.py',cmp],['reference.json',ref],['reference_summary.csv',sum],['requirements.txt','sionna-rt==2.2.1\n'],['README.txt',`DeepTelecom reference scenario
 Developed by the Digital Future Institute (DFI), Khalifa University.
 
-This folder holds:
-  config.json                your scenario: scene, frequency, base stations, receivers, materials
-  deeptelecom_generate.py    the generator that reads config.json and runs Sionna RT
-  README.txt                 this file
+Paris (Etoile), 28 GHz, two base stations, 23 receiver positions on a street.
+Run it and check that you get the published results.
 
-How to run it
-1. Install Python 3.10 or later. Use a separate environment, for example:
-     python -m venv dt-env
-     source dt-env/bin/activate        (on Windows: dt-env\\Scripts\\activate)
-2. Install Sionna RT, the exact version used by DeepTelecom:
+1. Install Python 3.10 or later and Sionna RT 2.2.1 in a separate environment:
      python -m pip install sionna-rt==2.2.1
-   Without an NVIDIA GPU, LLVM must also be installed. Small scenarios run on a laptop;
-   long routes, many bounces or large coverage maps need a GPU.
-3. Check the scenario without running the simulation (needs NumPy only):
-     python deeptelecom_generate.py config.json --check
-4. Run the simulation:
+2. Run the scenario (about 10 s on a laptop CPU):
      python deeptelecom_generate.py config.json
-   To pick a GPU:  CUDA_VISIBLE_DEVICES=0 python deeptelecom_generate.py config.json
+3. Compare your results with the reference:
+     python compare.py deeptelecom_out
 
-The results go to the folder printed at the end. Repeated runs get a new numbered folder.
-  channels.npz   complex gain, delay and Doppler of each path, and path gain per position
-  paths.npz      bounce points and interaction types
-  coverage.npz   path gain map, if you asked for it
-  metadata.json  config, software versions, material values and SHA-256 of each file
-
-5. Read the results in Python:
-     import numpy as np
-     c = np.load("deeptelecom_out/channels.npz")
-     print(c["path_gain_db"])          # receiver x base station, in dB
+compare.py checks the inputs, the software version and the checksums, then the path gain
+of each base station at each position (within 0.5 dB), the delay of the strongest path
+(within 1 ns) and the number of paths (within 5%). reference.json holds the reference
+values and the versions used to make them. reference_summary.csv is the same as a table.
+config.json sets one CPU thread ("cpu_threads": 1). This makes runs repeatable on the same
+machine and removes the largest difference between computers: with many threads, weak paths
+moved the path gain by about 1 dB. Other computers, Python versions or GPUs can still differ
+a little. The margins allow for that; if a check fails, send the output to the team.
 
 The output is synthetic data. Scenes come with Sionna RT; building data (c) OpenStreetMap contributors.
 Paper  https://arxiv.org/abs/2610.14545
 
-If you have any issue, contact mefgoudabrahim@gmail.com
+If you have any issue, contact the developer of the website, Brahim Mefgouda:
+mefgoudabrahim@gmail.com
 `]])};
-$('gdl').onclick=()=>{const city=st.city;return scenario().then(z=>save(`DeepTelecom_scenario_${city}.zip`,z),()=>toast('The script did not load. Try again.'));};
+$('refdl').onclick=()=>refKit().then(z=>save('DeepTelecom_reference_scenario.zip',z),()=>toast('The reference files did not load. Try again.'));
 
 /* ---- opening page ---- */
 $('who').innerHTML=[['Khalifa University','Abu Dhabi',['Brahim Mefgouda','Anis Bara','Hang Zou','Lina Bariah','Mérouane Debbah']],['Zhejiang University','Hangzhou',['Bohao Wang','Tianen Yuan','William Yen','Zehua Jiang','Chongwen Huang','Li Wei','Chen Zhu','Yongliang Shen','Zhaoyang Zhang']],['Great Bay University','Dongguan',['Jiguang He']]].map(([u,c,n])=>`<div><h3>${u}</h3><p>${c}</p><ul>${n.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
@@ -423,12 +588,12 @@ all('[data-go]').forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView({behavi
 let fly=null;const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function shot(){const c=CITY[st.city];return{generate:c.cov,maps:[c.home.t.map((v,i)=>v+c.home.r[i]),c.home.t],coverage:c.cov,materials:c.mat,flight:[[205,-165,142],[140,2,52]],accuracy:[[95,-175,165],[178,-6,55]]}[st.view]}
 function go(ms=1900){if(!st.city||document.body.dataset.kind=='doc')return;const[a,b]=shot(),t=V(...b),p=V(...a).sub(t).multiplyScalar(phone()?1.3:1).add(t);if(calm||!ms){cam.position.copy(p);ctl.target.copy(t);fly=null;return}fly={a:cam.position.clone(),b:p,c:ctl.target.clone(),d:t,s:performance.now(),ms}}
-function setView(v,ms){v=ALIAS[v]||v;if(!TEXT[v])v='home';const doc=v=='home'||v in PAGE;st.view=v;document.body.dataset.view=v;document.body.dataset.kind=doc?'doc':'map';closeMenu();st.story=0;ctl.enabled=!doc;
+function setView(v,ms){window.dtUav?.stations.cancel();v=ALIAS[v]||v;if(!TEXT[v])v='home';const doc=v=='home'||v in PAGE;st.view=v;document.body.dataset.view=v;document.body.dataset.kind=doc?'doc':'map';closeMenu();st.story=0;ctl.enabled=!doc;
  pages.hidden=!(v in PAGE);all('[data-page]').forEach(e=>e.hidden=e.dataset.page!=v);(v=='home'?land:pages).scrollTo({top:0,behavior:'instant'});bar();
 all('.main a,.sub a').forEach(a=>{const on=a.hash=='#'+v||a.closest('.main')&&a.hash=='#generate'&&!doc;if(on){a.setAttribute('aria-current','page');a.parentNode.scrollTo({left:a.offsetLeft-60})}else a.removeAttribute('aria-current')});
  const[h,p,s]=TEXT[v];$('title').textContent=h;$('text').textContent=p;$('src').textContent=s;$('src').hidden=!s;document.title=v=='home'?'DeepTelecom':'DeepTelecom: '+({maps:'maps',coverage:'explore'}[v]||v);U.uCut.value=v=='coverage'&&!st.layer?cutN():-1;
  all('[data-v]').forEach(e=>e.hidden=e.dataset.v!=v);$('panel').hidden=v=='maps'||doc;$('start').hidden=v!='maps';$('panel').scrollTop=0;
- const n=v=='generate',c=v=='coverage',o=v=='maps',f=v=='flight',a=v=='accuracy';rxDot.visible=rxRing.visible=c||o;uav.visible=trail.visible=f||a;uav.scale.setScalar(a?.16:1);b31.visible=b2.visible=a;U.uHit.value=-1;lamp.visible=c||o||f||n;bsG.visible=n;mast.visible=v!='accuracy';$('tags').hidden=!c;$('live').hidden=!o;U.uR.value=-1;
+ const n=v=='generate',c=v=='coverage',o=v=='maps',f=v=='flight',a=v=='accuracy';rxDot.visible=rxRing.visible=c||o;uav.visible=trail.visible=f||a;car.visible=false;uav.scale.setScalar(a?.16:1);if(f||a)setCls(st.cls);b31.visible=b2.visible=a;U.uHit.value=-1;lamp.visible=c||o||f||n;bsG.visible=n;mast.visible=v!='accuracy';$('tags').hidden=!c;$('live').hidden=!o;U.uR.value=-1;
  ctl.enableZoom=!o;lastU=-1;size();if(!c&&!f&&!o)draw(null);
  if((PARIS.includes(v)||v=='home')&&st.city&&st.city!='etoile')setCity('etoile').catch(fail);else if(f&&st.site&&st.site!='roof')setSite('roof');
  if(f&&st.band!=2)setBand(2);if(c||o)setRx(st.rx);if(st.layer&&cur)relight();placeUav();route();if(n)gen();else if(cur){const p=M.meta.sites[st.site];lamp.position.set(...p);mast.scale.z=p[2]<15?p[2]:2.4;mast.position.set(p[0],p[1],p[2]-mast.scale.z/2)}go(ms)}
@@ -456,7 +621,8 @@ addEventListener('resize',size);
 const q=V(),put=(e,p,dy,show)=>{q.copy(p).project(cam);const x=(q.x+1)/2*innerWidth,y=(1-q.y)/2*innerHeight;e.style.transform=`translate(${x}px,${y}px) translate(-50%,calc(-100% - ${dy}px))`;e.style.visibility=show&&q.z<1&&y>(phone()?215:150)?'':'hidden'};
 let last=performance.now();
 function motion(dt,now){
- if(uav.visible&&!calm)rotors.forEach((r,i)=>r.rotation.z+=dt*(i%2?19:-19));
+ const moving=st.view==='generate'?(window.dtUav?.on?window.dtUav.motion()?.pose?.playing:chart.playing):!calm;
+ if(uav.visible&&moving)rotors.forEach((r,i)=>r.rotation.z+=dt*(i%2?19:-19));
  if(shown&&!calm){const mx=Math.max(...shown.paths.map(p=>p.len.at(-1))),s=(now/2600%1)*mx*1.12;   // pulses share one speed, so they land in delay order
   pp.fill(1e6);shown.paths.forEach(({pts,len},i)=>{if(s<len.at(-1)){let j=1;while(len[j]<s)j++;q.lerpVectors(pts[j-1],pts[j],(s-len[j-1])/(len[j]-len[j-1])).toArray(pp,i*3)}});pulse.geometry.attributes.position.needsUpdate=true;
   if(st.view=='coverage'){const ns=s/.299792;for(const e of $('pdp').querySelectorAll('[data-t]'))e.style.opacity=ns>=+e.dataset.t?1:.35}}
@@ -491,8 +657,10 @@ function mapFrame(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=n
  const cv={home:1,maps:1,generate:.75,coverage:1,flight:.8,materials:0,accuracy:.55}[st.view]??1,f=1-Math.exp(-dt*5);U.uC.value+=(cv-U.uC.value)*f;U.uM.value+=((st.view=='materials'||st.view=='generate'&&!!st.gmat)-U.uM.value)*f;fade(1-Math.exp(-dt*4));
  if(st.view=='maps'&&!calm){if(!st.pinned)walk(now);U.uR.value=now/1000%6.5*140}else if(st.view=='coverage'&&!drive(now)&&st.auto)walk(now);
  if(st.view=='flight'){const c=CLS[st.cls];if(c.v&&st.play){st.u=(st.u+c.v*dt/88.914)%1;$('pos').value=st.u*1000}placeUav()}
+ if(st.view=='generate')flyGen(dt);
  motion(dt,now);
  R.render(scene,cam);
+ if(st.view==='generate'&&window.dtUav?.on)for(const {el,point} of labels)put(el,point,16,true);
  if(st.view=='coverage')for(const k in tags)put(tags[k].b,tags[k].p,18,true);
  if(st.view=='maps')put($('live'),rxDot.position,16,!!cur)}
 const loop=n=>{frame(n);if(!window.__test)requestAnimationFrame(loop)};
@@ -505,6 +673,23 @@ addEventListener('pointermove',e=>{const x=e.clientX/innerWidth,y=e.clientY/inne
 {const im=new Image();im.onload=()=>intro.spectrogram(im);im.src='img/p45.webp'}
 setLook(st.look,true);setCls(2);press(bands,2);cam.position.set(40,-60,1050);ctl.target.set(0,0,0);
 setTab(0);setLayer(0);arm(null);setType(0);setUse(0);setView(location.hash.slice(1)||'home');
+// the UAV micro-Doppler settings (uavmode.js) share this map
+window.dtMap={toast,chooseCity,city:()=>st.city,mats:()=>G0.city==st.city?Object.fromEntries(Object.keys(G0.mat||{}).map(n=>[n,matNow(n)])):{},focus:c=>{if(!c)return;const t=V(c[0],c[1],c[2]*.55);fly={a:cam.position.clone(),b:V(c[0]+150,c[1]-280,c[2]+190),c:ctl.target.clone(),d:t,s:performance.now(),ms:1300}},
+ stations:()=>G0.city===st.city&&G0.bs?G0.bs.map(b=>b.slice(0,3)):null,
+ street:()=>M?.meta.sites.street,
+ cancelPlacement:()=>{arm(null);st.adding=false;tap=null;},
+ editStation(i,p){
+   // Only positions are shared. City power and aim retain their existing units.
+   if(!p){G0.bs.splice(i,1);G0.aim.splice(i,1);}
+   else G0.bs[i]=[...p,G0.bs[i]?.[3]??G0.bs.at(-1)[3]];
+   bsRows();
+ },
+ placing(target){
+   canvas.classList.toggle('u-bs-placing',target!==null);
+   for(const {el} of labels)el.disabled=target!==null;
+   hint();
+ },
+ redraw:()=>{if(st.view=='generate')gen()}};dispatchEvent(new Event('dtmap'));
 if(window.__test)window.__dt={cam,ctl,st,frame,setView,setCity,setLook,U,go,save,scenario,FILES,addStop,G0,trace,finish(){fly=null;growTo&&(U.uG.value=growTo);U.uW.value=1600;fade(1)}};requestAnimationFrame(loop);
 await setCity('etoile');
 // feed the opening story with the Paris scene and its computed signal

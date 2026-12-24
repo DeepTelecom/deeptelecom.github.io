@@ -2,8 +2,15 @@
 export function makeGlobe({THREE,U,sky,PR,small,places}){
 const R=300,scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,2,9000),earth=new THREE.Group();cam.up.set(0,0,1);scene.add(earth);
 const back=new THREE.Mesh(sky.geometry,sky.material);back.renderOrder=-3;scene.add(back);
+// Sheikh Zayed Grand Mosque in fine lines, on the sky behind the Earth (the Earth covers it)
+const MQ={map:{value:null},rect:{value:new THREE.Vector4()},op:{value:0}};
+new THREE.TextureLoader().load('img/mosque.webp',t=>{MQ.map.value=t});
+const mosque=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:MQ,transparent:true,depthWrite:false,
+ vertexShader:'uniform vec4 rect;varying vec2 u;void main(){u=uv;gl_Position=vec4(rect.xy+(position.xy*.5+.5)*rect.zw,.9999,1.);}',
+ fragmentShader:'uniform sampler2D map;uniform float op,day;varying vec2 u;void main(){float a=texture2D(map,u).a*op;if(a<.004)discard;gl_FragColor=vec4(mix(vec3(.83,.89,1.),vec3(.30,.42,.60),day),a);}'}));
+mosque.frustumCulled=false;mosque.renderOrder=-3;scene.add(mosque);
 const rad=Math.PI/180,at=(lat,lon)=>new THREE.Vector3(Math.cos(lat*rad)*Math.cos(lon*rad),Math.cos(lat*rad)*Math.sin(lon*rad),Math.sin(lat*rad));
-const B=places.map(p=>at(p.lat,p.lon)),V={T:{value:0},px:{value:PR*(small?1.2:1)},uB:{value:B},uP:{value:new THREE.Vector3(0,0,1)},uQ:{value:0},sun:{value:new THREE.Vector3(.62,.3,.6).normalize()},day:{value:0},uS:U.uS,uSky:U.uSky,fadeOut:{value:1}};
+const B=places.map(p=>at(p.lat,p.lon)),V={T:{value:0},px:{value:PR*(small?1.2:1)},uB:{value:B},uP:{value:new THREE.Vector3(0,0,1)},uQ:{value:0},sun:{value:new THREE.Vector3(.62,.3,.6).normalize()},day:{value:0},uS:U.uS,uSky:U.uSky,fadeOut:{value:1}};MQ.day=V.day;
 const RAMP=`uniform vec3 uS[5],uSky[3],sun;uniform float day;
 vec3 ramp(float t){vec3 c=mix(uS[0],uS[1],smoothstep(0.,.28,t));c=mix(c,uS[2],smoothstep(.28,.52,t));c=mix(c,uS[3],smoothstep(.52,.76,t));return mix(c,uS[4],smoothstep(.76,1.,t));}`;
 const ocean=new THREE.Mesh(new THREE.SphereGeometry(R*.996,128,96),new THREE.ShaderMaterial({uniforms:V,
@@ -45,4 +52,5 @@ return{scene,cam,
   cam.position.set(0,-D*Math.cos(lat),D*Math.sin(lat));cam.lookAt(0,0,0);cam.aspect=w/h;
   cam.setViewOffset(w,h,phone?0:-w*.215*(1-e),-h*(phone&&!page?.31:page?.16:.3)*(1-e),w,h);cam.updateProjectionMatrix();cam.updateMatrixWorld();back.position.copy(cam.position);
   {const r=-(lat-27*rad)*(1-e);back.rotation.x=r;V.sun.value.copy(SUN).applyAxisAngle(X,r)}   // the dusk stays behind the Earth however it is turned
+  {const mw=phone?w*1.15:Math.min(w*.64,1100),mh=mw*474/1010,x0=phone?-w*.07:0;MQ.rect.value.set(x0/w*2-1,-1,mw/w*2,mh/h*2);MQ.op.value=MQ.map.value&&!page?(1-e)*.1:0}
   if(mx>-5){nd.set(mx,my);ray.setFromCamera(nd,cam);const on=ray.ray.intersectSphere(ball,hit);if(on){earth.worldToLocal(hit).normalize();V.uP.value.lerp(hit,Math.min(1,dt*10)).normalize()}V.uQ.value=mix(V.uQ.value,on&&live&&!still?1:0,Math.min(1,dt*4))}}}}

@@ -1,0 +1,35 @@
+/* The same editor is used on the city map and the compact UAV page. */
+#u-stations{color:#152036;margin-top:16px;min-width:0}
+#u-stations [hidden],#u-bs-tags[hidden]{display:none!important}
+#u-stations .usb-head,#u-stations .usb-tools,.usb-echo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#u-stations .usb-head{justify-content:space-between}
+#u-stations .usb-title{display:flex;align-items:baseline;gap:7px}
+#u-stations h2{font-size:15px;letter-spacing:-.2px;margin:0;line-height:1.25}
+#u-bs-total{font-size:12px;color:#52617a;font-variant-numeric:tabular-nums}
+#u-stations button{border:0;border-radius:8px;padding:6px 11px;font-size:13px;font-weight:600;line-height:1.3;min-height:36px;cursor:pointer;background:#dde5f0;color:#243451}
+#u-stations button:hover{box-shadow:inset 0 0 0 1.5px #596d87}
+#u-stations button:disabled{cursor:default;opacity:.5}
+#u-stations button:focus-visible,#u-stations input:focus-visible,.usb-echo select:focus-visible{outline:2px solid #bd421d;outline-offset:2px}
+#u-stations #u-bs-add,#u-stations #u-bs-confirm,#u-bs-tabs button[aria-pressed=true]{background:#152c48;color:white}
+#u-stations #u-bs-add[aria-pressed=true]{background:#e2e7ef;color:#243451}
+#u-bs-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+#u-stations #u-bs-tabs button{min-width:48px;font-size:12px;padding-inline:8px;min-height:31px}
+#u-bs-edit{font-size:13px;font-weight:600}
+.usb-xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#u-stations .usb-xyz label{display:grid;gap:4px;margin:6px 0 8px;font-size:12px;font-weight:550;color:#4a5a73}
+#u-stations .usb-xyz input{box-sizing:border-box;height:36px;min-width:0;width:100%;padding:3px 7px;color:#152036;background:white;border:1px solid #bac5d6;border-radius:7px;font-size:14px;font-variant-numeric:tabular-nums;cursor:text;appearance:textfield;-moz-appearance:textfield}
+#u-stations input::-webkit-inner-spin-button,#u-stations input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#u-stations #u-bs-remove{margin-left:auto;color:#9b361c;background:transparent}
+#u-bs-hint{font-size:13px;color:#52617a;margin:7px 0 0;line-height:1.45}
+#u-bs-hint[data-error=true],#u-stations:has(#u-bs-confirm:not([hidden])) #u-bs-hint{color:#a63917}
+.usb-echo{justify-content:space-between;margin:6px 0 10px;font-size:13px;font-weight:600}
+.usb-echo select{min-height:34px;height:34px;background:#fff;color:#152036;border:1px solid #bbc5d5;width:auto;min-width:85px;border-radius:7px;padding:3px 8px;font-size:13px}
+.usb-echo select:disabled{opacity:1}
+#u-bs-tags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+body:not([data-view=generate]) #u-bs-tags{display:none}
+#u-bs-tags button{position:absolute;top:0;left:0;pointer-events:auto;background:#132945;color:white;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px #07122545;border:1px solid #ffffffc0}
+#u-bs-tags button[aria-pressed=true]{background:#ffda9d;color:#152036;border-color:#243451}
+#u-bs-tags button::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:14px;background:inherit}
+#u-bs-tags button:disabled{pointer-events:none}
+#map.u-bs-placing{cursor:copy}
+@media(max-width:385px){#u-stations .usb-head{gap:5px}#u-stations #u-bs-add{padding:6px 8px;font-size:12px}#u-stations h2{font-size:14px}#u-stations .usb-xyz input{padding-inline:4px}}

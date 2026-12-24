@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-look="day"><head><meta charset="utf-8">
 <title>DeepTelecom · Wireless digital twins</title>
 <link rel="icon" href="assets/favicon.svg">
 <meta name="description" content="DeepTelecom: digital twins of real cities for wireless research. Interactive ray-traced maps, a scenario generator and a public synthetic UAV dataset.">
@@ -21,6 +21,7 @@ button,input{font:inherit;color:inherit}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="stylesheet" href="generate.css">
+<link rel="stylesheet" href="uav/stations.css">
 </head><body data-view="home" data-kind="doc">
 <div id="fade" aria-hidden="true"></div>
 
@@ -52,7 +53,8 @@ nav a[aria-current]{background:var(--on);color:var(--bg)}
 <canvas id="map" tabindex="0" aria-label="3D map of the Étoile district. Drag to rotate, scroll to zoom, move the pointer over a street or use the arrow keys to move the receiver."></canvas>
 <div class="shade"></div>
 <div id="tags"></div>
-<header><a class="brand" href="#home">DeepTelecom</a>
+<div id="u-bs-tags" hidden></div>
+<header><a class="brand" href="#home">DeepTelecom</a><a class="hlogos" href="#about" aria-label="Digital Future Institute, Khalifa University"><i class="lg dfi" aria-hidden="true"></i><i class="lg ku" aria-hidden="true"></i></a>
 <nav class="main" id="menu" aria-label="Main"><a href="#home">Home</a><a href="#generate">Generate</a><a href="#dataset">Dataset</a><a href="#benchmark">Benchmark</a><a href="#docs">Docs</a><a href="#research">Research</a><a href="#about">About</a></nav>
 <button id="sunBtn" aria-label="Switch between dusk and daylight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg></button>
 <button id="mapBtn" aria-expanded="false" aria-controls="maps"><span class="pre">Map:</span><span id="mapName">Paris</span><svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
@@ -66,7 +68,37 @@ nav a[aria-current]{background:var(--on);color:var(--bg)}
 #land{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;z-index:2;scroll-behavior:smooth;scrollbar-width:thin}
 .st{min-height:100vh;min-height:100dvh;display:flex;align-items:flex-end;padding:120px clamp(20px,5vw,72px) 12vh;pointer-events:none}.st>*{pointer-events:auto}
 .st.r{justify-content:flex-end}.st>div{max-width:500px}.st h2{font-size:clamp(34px,4.6vw,64px);line-height:1;letter-spacing:-.035em;text-wrap:balance}.st p{font-size:19px;color:var(--on2);margin-top:18px;max-width:40ch}.st .src{font-size:14px;color:var(--on3)}
-.st{position:relative;isolation:isolate}.st::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%);-webkit-mask:linear-gradient(#0000,#000 30%,#000 75%,#0000);mask:linear-gradient(#0000,#000 30%,#000 75%,#0000)}.st.r::before{background:linear-gradient(270deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%)}
+.st{position:relative;isolation:isolate}
+/* partner logos, drawn in the text colour so they follow Light and Dark */
+.lg{display:inline-block;flex:none;background:currentColor;opacity:.82;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.lg.ku{--m:url(img/logo-ku.webp);height:36px;aspect-ratio:526/120}
+.lg.dfi{--m:url(img/logo-dfi.webp);height:34px;aspect-ratio:788/499}
+/* Keep the small navigation marks solid. The larger marks use the two fine-line drawings. */
+.orgs .lg{height:auto;opacity:1;-webkit-mask-image:var(--m),var(--m);mask-image:var(--m),var(--m)}
+.orgs .dfi{--m:url(img/dfi.svg);width:24%;aspect-ratio:800/509}
+.orgs .ku{--m:url(img/khalifa-university.svg);width:69%;aspect-ratio:441/100}
+.orgs{display:flex;align-items:center;flex-wrap:wrap;gap:9px 6%;max-width:365px;margin-top:20px}
+.orgs span{flex-basis:100%;font-size:13px;color:var(--on2)}
+.hlogos{display:flex;align-items:center;gap:12px;padding-left:16px;margin-left:-14px;border-left:1px solid color-mix(in srgb,var(--on) 30%,transparent);color:var(--on);text-decoration:none}
+.hlogos .lg.dfi{height:20px}
+.hlogos .lg.ku{height:24px}
+@media (max-width:1310px){.hlogos{margin-left:4px;padding-left:12px}}
+@media (max-width:720px){body[data-kind=map] .hlogos{display:none}}
+@media (max-width:630px){body[data-kind=doc] .open{display:none}}
+@media (max-width:560px){
+ body[data-kind=doc]>header{gap:4px;padding-inline:10px}
+ body[data-kind=doc] .brand{font-size:17px}
+ .hlogos{margin:0;padding-left:9px;gap:8px}
+ .hlogos .lg.dfi{height:16px}
+ .hlogos .lg.ku{height:18px}
+}
+@media (max-width:359px){.hlogos{display:none}}
+
+@media (max-width:860px){[data-v=generate] .pin{position:static;margin-top:8px}}
+.uspec{position:relative;border-radius:10px;overflow:hidden;line-height:0;background:#30123b}
+.uspec canvas{width:100%;height:auto;aspect-ratio:512/320;display:block}
+.uspec i{position:absolute;inset:0 auto 0 0;width:2px;background:#fff;box-shadow:0 0 3px #152036a6;pointer-events:none}
+.uax{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:4px}.st::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%);-webkit-mask:linear-gradient(#0000,#000 30%,#000 75%,#0000);mask:linear-gradient(#0000,#000 30%,#000 75%,#0000)}.st.r::before{background:linear-gradient(270deg,color-mix(in srgb,var(--bg) 92%,transparent) 12%,var(--bg0) 60%)}
 .st.hero::before{-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000);background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 72%,transparent) 8%,var(--bg0) 58%)}.st.hero{align-items:center;padding-bottom:110px}.st.hero>div{max-width:max(340px,min(600px,37vw))}
 .hero h1{font-size:clamp(44px,6vw,92px);line-height:.96;letter-spacing:-.05em;text-wrap:balance}.hero .tag{font-size:clamp(22px,2.3vw,32px);line-height:1.2;letter-spacing:-.02em;font-weight:600;color:var(--on);opacity:.92;margin-top:14px}.hero p{font-size:20px;margin-top:22px;max-width:38ch;color:var(--on)}.hero .cta{margin-top:30px}
 #pins button{position:fixed;left:0;top:0;z-index:2;border:0;background:var(--tag);color:var(--tagT);border-radius:99px;padding:9px 16px;font-weight:600;cursor:pointer;white-space:nowrap}#pins button:hover{background:var(--sel);color:var(--ink)}#pins button::before{content:"";position:absolute;width:26px;height:2px;background:var(--tagT);opacity:.75;top:50%}#pins .l::before{left:100%}#pins .r::before{right:100%}
@@ -99,7 +131,7 @@ footer{padding:26px clamp(20px,4vw,40px) 40px;color:var(--on3);font-size:14px;di
 <div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h18l8 8v28H12zM30 6v8h8M18 26l5 5 9-10"/></svg><h3>Data you can check</h3><p>Channels, coverage maps and micro-Doppler, each with its config, software versions, material values and checksums.</p></div></div>
 <h3 class="sh">Start here</h3><ol class="start"><li><a href="#generate"><b>Set up a scenario</b><span>Pick a city, place base stations and receivers on the map, or import their coordinates.</span></a></li><li><a href="#docs"><b>Run it on your machine</b><span>Install Sionna RT, run one command, then read the files in Python.</span></a></li><li><a href="#dataset"><b>Or start from ready data</b><span>Download the 44,988 public UAV samples and check them.</span></a></li></ol></section>
 <section id="gates"><h2>Choose a city to start</h2><p class="lead">Each city opens in the generator with a base station ready. Add receivers, then download the scenario.</p><div class="cities gates"></div></section>
-<section class="make"><div><div><h2>Generate your own data</h2><p class="lead">Draw a receiver route for a channel simulation or choose a UAV flight condition for micro-Doppler generation.</p><div class="cta"><a href="#generate">City channels</a><a href="uav/index.html">UAV micro-Doppler</a></div></div><ul><li>Scene</li><li>Frequency and bandwidth</li><li>Base stations</li><li>Antenna arrays</li><li>Street or UAV route</li><li>Propagation effects</li><li>Coverage map</li><li>Versions and checksums</li></ul></div></section>
+<section class="make"><div><div><h2>Generate your own data</h2><p class="lead">Draw a receiver route for a channel simulation or choose a UAV flight condition for micro-Doppler generation.</p><div class="cta"><a href="#generate">City channels</a><a href="#uav">UAV micro-Doppler</a></div></div><ul><li>Scene</li><li>Frequency and bandwidth</li><li>Base stations</li><li>Antenna arrays</li><li>Street or UAV route</li><li>Propagation effects</li><li>Coverage map</li><li>Versions and checksums</li></ul></div></section>
 <section class="duo"><div><h2>Start with 44,988 UAV samples</h2><p class="lead">Explore the public dataset of simulated 28 GHz echoes, spectrograms, positions and checksums.</p><div class="cta" style="margin-top:24px"><a href="#dataset">See the dataset</a></div></div><div class="pics"><img src="img/level.webp" alt="Spectrogram, level hover"><img src="img/p30.webp" alt="Spectrogram, 30 degree pitch"><img src="img/p45.webp" alt="Spectrogram, 45 degree pitch"><img src="img/blade.webp" alt="Spectrogram, single blade"></div></section>
 <section class="duo"><div><h2>Check what ran</h2><p class="lead">Keep each result with its configuration, simulator version and material properties. An example city run record is shown here.</p><div class="cta" style="margin-top:24px"><a href="#docs">Read the guide</a><a href="#benchmark">See the benchmark</a></div></div><pre class="rec" aria-label="Illustrative metadata excerpt">{
   "data_type": "synthetic",
@@ -139,7 +171,7 @@ footer{padding:26px clamp(20px,4vw,40px) 40px;color:var(--on3);font-size:14px;di
 <main id="pages" tabindex="-1" hidden>
 
 <article data-page="dataset" hidden>
-<header class="top"><div><h1>A UAV dataset you can verify</h1><p>DTUAV-V1 contains 44,988 synthetic UAV returns. The Étoile schema covers 44,948 samples. The other 40 follow the earlier floor-wall schema.</p><div class="cta"><a href="https://huggingface.co/datasets/KYGOYUAN/DeepTelecom_Partial/tree/v1.0.0">Open on Hugging Face</a><a href="en/gallery/">Browse samples</a><a href="uav/index.html">Generate a UAV sample</a><a href="#flight">See the flight in 3D</a></div></div></header>
+<header class="top"><div><h1>A UAV dataset you can verify</h1><p>DTUAV-V1 contains 44,988 synthetic UAV returns. The Étoile schema covers 44,948 samples. The other 40 follow the earlier floor-wall schema.</p><div class="cta"><a href="https://huggingface.co/datasets/KYGOYUAN/DeepTelecom_Partial/tree/v1.0.0">Open on Hugging Face</a><a href="en/gallery/">Browse samples</a><a href="#uav">Generate a UAV sample</a><a href="#flight">See the flight in 3D</a></div></div></header>
 <div class="pg">
 <section class="nums"><div><b>44,988</b><span>samples in four flight classes</span></div><div><b>140</b><span>TAR shards, 149 GB in total</span></div><div><b>2,048</b><span>snapshots in each 0.1024 s sample</span></div><div><b>28 GHz</b><span>carrier, 20 kHz sampling</span></div></section>
 <section><h2>Four simulation conditions</h2><p>Each image is a spectrogram from one published sample. Time increases from left to right over 0.1024 s. Doppler frequency increases upward.</p><div class="shots" id="shots"></div></section>
@@ -176,26 +208,29 @@ python scripts/load_webdataset.py DeepTelecom_Partial/data/v1/shards/shard-00000
 </div></article>
 
 <article data-page="docs" hidden>
-<header class="top"><div><h1>From the map to your own data</h1><p>Select the generator that matches your experiment. Both downloads run locally. Use separate Python environments for the two simulator versions.</p><div class="cta"><a href="#generate">City channels</a><a href="uav/index.html">UAV micro-Doppler</a><a href="en/generation/">Model and assumptions</a></div></div></header>
-<div class="pg"><div class="docs"><nav class="toc" aria-label="On this page"><button data-go="q0">UAV micro-Doppler</button><button data-go="q1">City channels</button><button data-go="q2">Config file</button><button data-go="q3">Output files</button><button data-go="q4">Read it in Python</button><button data-go="q5">Map downloads</button><button data-go="q6">Questions</button></nav><div>
+<header class="top"><div><h1>From the map to your own data</h1><p>Select the generator that matches your experiment. Both downloads run locally. Use separate Python environments for the two simulator versions.</p><div class="cta"><a href="#generate">City channels</a><a href="#uav">UAV micro-Doppler</a><a href="en/generation/">Model and assumptions</a></div></div></header>
+<div class="pg"><div class="docs"><nav class="toc" aria-label="On this page"><button data-go="q0">UAV micro-Doppler</button><button data-go="q1">City channels</button><button data-go="q2">Config file</button><button data-go="q3">Output files</button><button data-go="q7">Reference scenario</button><button data-go="q4">Read it in Python</button><button data-go="q6">Questions</button></nav><div>
 <section id="q0"><h2>UAV micro-Doppler</h2>
-<p class="txt">The <a href="uav/index.html">Étoile generator</a> packages the public Python code at <a href="https://github.com/kygoyuan2004/DeepTelecom_Partial/tree/1baf5911f8e235c15593426c2ff06e6f033c634a/generator">revision 1baf591</a> with Sionna RT 2.0.1, a YAML configuration and a class selection. Choose a Bézier or straight path and one of four conditions. The preview shows the motion of the body or blade centre.</p>
+<p class="txt">The <a href="#uav">Étoile generator</a> packages the public Python code at <a href="https://github.com/kygoyuan2004/DeepTelecom_Partial/tree/1baf5911f8e235c15593426c2ff06e6f033c634a/generator">revision 1baf591</a> with Sionna RT 2.0.1, a YAML configuration and a class selection. Choose a Bézier or straight path and one of four conditions. The preview shows the motion of the body or blade centre.</p>
 <p class="txt">Unpack the ZIP and check the motion on a computer with Python and NumPy. Run the other two commands on Linux with Conda and an NVIDIA GPU.</p>
 <div class="code2"><pre id="euav">python3 check_motion.py
 bash run.sh smoke
 bash run.sh full</pre><button class="act" data-copy="euav">Copy commands</button></div>
 <p class="txt">The smoke test uses eight snapshots. A full sample uses 2,048. Open <code>preview.html</code> in the new output directory. Its run record lists the versions, material values, settings and checksums. Compare RF results separately against a reference.</p></section>
 <section id="q1"><h2>City channels</h2>
-<p class="txt">Trace radio paths from one or more stations to a receiving antenna. A UAV here carries the receiver. Use the <a href="uav/index.html">UAV generator</a> to model echoes from its rotors.</p>
+<p class="txt">Trace radio paths from one or more stations to a receiving antenna. A UAV here carries the receiver. Use the <a href="#uav">UAV generator</a> to model echoes from its rotors.</p>
+<p class="txt">On a route, each station has its own path gain curve. Solid preview lines interpolate stored map or corridor data in dB. Speed appears below the chart. Dashed lines show a free-space estimate. Select Free space for a comparison under one model, or load the matching summary.csv and metadata.json from your Sionna RT run.</p>
 <ul class="lim"><li>Open <a href="#generate">City channels</a>. Choose a city, place your base stations, then enter receiver coordinates, draw a route or import a CSV.</li>
 <li>Download and extract the scenario ZIP. Use a separate Python 3.10+ environment for this generator. A CPU run also requires LLVM.</li>
 <li>Run the following commands in the extracted folder.</li></ul>
 <div class="code2"><pre id="e1">python -m pip install sionna-rt==2.2.1
 python deeptelecom_generate.py config.json</pre><button class="act" data-copy="e1">Copy commands</button></div>
 <p class="txt">Read the output path printed at completion. Repeated runs use a new numbered folder. Keep the settings and metadata with each result.</p></section>
-<section id="q2"><h2>Config file</h2><table class="tb st2"><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>scene.name</code></td><td><code>etoile</code>, <code>munich</code>, <code>florence</code>, any other Sionna RT scene, or the path of your own scene XML</td></tr><tr><td><code>radio</code></td><td>Carrier frequency in GHz and bandwidth in MHz</td></tr><tr><td><code>base_stations</code></td><td>A list: name, position in metres, power in dBm, and either the point it faces (<code>look_at_m</code>) or <code>azimuth_deg</code> (from +x, counter-clockwise) and <code>downtilt_deg</code> (positive towards the ground)</td></tr><tr><td><code>base_station_antenna</code></td><td>Antenna array shared by every station</td></tr><tr><td><code>materials</code></td><td>Optional. For each material you changed: <code>relative_permittivity</code> and <code>conductivity_s_m</code>. They replace the ITU model for every surface of that material</td></tr><tr><td><code>receiver.mode</code></td><td><code>route</code>: one receiver moves through the points. <code>points</code>: one fixed receiver at each point</td></tr><tr><td><code>receiver.waypoints_m</code> or <code>positions_m</code></td><td>The points, as x, y and height in metres</td></tr><tr><td><code>receiver.speed_m_s, sample_every_s</code></td><td>For a route: speed and time between two samples</td></tr><tr><td><code>propagation</code></td><td>Bounces per path, number of rays, and which effects to include</td></tr><tr><td><code>output.coverage_map</code></td><td>Cell size and rays for the coverage map, or <code>null</code> to skip it</td></tr><tr><td><code>seed</code></td><td>Random seed, recorded with the result</td></tr></tbody></table></section>
-<section id="q3"><h2>Output files</h2><table class="tb st2"><thead><tr><th>File and array</th><th>Content</th></tr></thead><tbody><tr><td><code>channels.npz: a</code></td><td>Complex gain, shaped receiver × receiver antenna × base station × station antenna × path</td></tr><tr><td><code>channels.npz: tau_s, doppler_hz, valid</code></td><td>Delay, Doppler and a validity flag, shaped receiver × base station × path</td></tr><tr><td><code>channels.npz: path_gain_db</code></td><td>Gain of each base station at each position, averaged over antennas</td></tr><tr><td><code>channels.npz: best_station, station_position_m</code></td><td>Zero-based index of the station with highest path gain, and station coordinates. Transmit power is excluded from this ranking.</td></tr><tr><td><code>channels.npz: position_m, velocity_m_s</code></td><td>Where the receiver was and how it moved</td></tr><tr><td><code>paths.npz: vertices_m, interaction</code></td><td>Bounce points and type of each interaction</td></tr><tr><td><code>coverage.npz: path_gain, cell_centers_m</code></td><td>Coverage map of each base station in linear scale, and the centre of each cell</td></tr><tr><td><code>metadata.json</code></td><td>Your config, software versions, material values and the SHA-256 of each file</td></tr></tbody></table></section>
-<section id="q4"><h2>Read it in Python</h2><div class="code2"><pre id="e2">import numpy as np
+<section id="q2"><h2>Config file</h2><table class="tb st2"><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>scene.name</code></td><td><code>etoile</code>, <code>munich</code>, <code>florence</code>, any other Sionna RT scene, or the path of your own scene XML</td></tr><tr><td><code>radio</code></td><td>Carrier frequency in GHz and bandwidth in MHz</td></tr><tr><td><code>base_stations</code></td><td>A list: name, position in metres, power in dBm, and either the point it faces (<code>look_at_m</code>) or <code>azimuth_deg</code> (from +x, counter-clockwise) and <code>downtilt_deg</code> (positive towards the ground)</td></tr><tr><td><code>base_station_antenna</code></td><td>Antenna array shared by every station</td></tr><tr><td><code>materials</code></td><td>Optional. For each material you changed: <code>relative_permittivity</code> and <code>conductivity_s_m</code>. They replace the ITU model for every surface of that material</td></tr><tr><td><code>receiver.mode</code></td><td><code>route</code>: one receiver moves through the points. <code>points</code>: one fixed receiver at each point</td></tr><tr><td><code>receiver.waypoints_m</code> or <code>positions_m</code></td><td>The points, as x, y and height in metres</td></tr><tr><td><code>receiver.speed_m_s, sample_every_s</code></td><td>For a route: speed and time between two samples</td></tr><tr><td><code>propagation</code></td><td>Bounces per path, number of rays, and which effects to include</td></tr><tr><td><code>output.coverage_map</code></td><td>Cell size and rays for the coverage map, or <code>null</code> to skip it</td></tr><tr><td><code>seed</code></td><td>Random seed, recorded with the result</td></tr><tr><td><code>cpu_threads</code></td><td>Optional. Number of CPU threads for the ray tracer. 1 makes runs repeatable on the same machine, more slowly</td></tr></tbody></table></section>
+<section id="q3"><h2>Output files</h2><table class="tb st2"><thead><tr><th>File and array</th><th>Content</th></tr></thead><tbody><tr><td><code>channels.npz: a</code></td><td>Complex gain, shaped receiver × receiver antenna × base station × station antenna × path</td></tr><tr><td><code>channels.npz: tau_s, doppler_hz, valid</code></td><td>Delay, Doppler and a validity flag, shaped receiver × base station × path</td></tr><tr><td><code>channels.npz: path_gain_db</code></td><td>Gain of each base station at each position, averaged over antennas</td></tr><tr><td><code>channels.npz: best_station, station_position_m</code></td><td>Zero-based index of the station with highest path gain, and station coordinates. Transmit power is excluded from this ranking.</td></tr><tr><td><code>channels.npz: position_m, velocity_m_s</code></td><td>Where the receiver was and how it moved</td></tr><tr><td><code>paths.npz: vertices_m, interaction</code></td><td>Bounce points and type of each interaction</td></tr><tr><td><code>coverage.npz: path_gain, cell_centers_m</code></td><td>Coverage map of each base station in linear scale, and the centre of each cell</td></tr><tr><td><code>summary.csv</code></td><td>One row per receiver and base station: path gain in dB, received power in dBm (station power plus path gain, isotropic receiver) and the station with the highest path gain. Empty values mean no path reached that receiver.</td></tr><tr><td><code>path_gain.png, coverage.png</code></td><td>Path gain at each receiver, and the coverage map of the best station with the stations and receivers marked. Needs matplotlib, which Sionna RT installs.</td></tr><tr><td><code>metadata.json</code></td><td>Your config, software versions, material values and the SHA-256 of each file</td></tr></tbody></table></section>
+<section id="q7"><h2>Reference scenario</h2><p>A fixed scenario with published results, to check that the generator gives matching numbers on your machine, within the margins below: Paris (Étoile), 28 GHz, two base stations, 23 receiver positions on a street. Run it, then run <code>compare.py</code>. It checks the inputs, the Sionna RT version and the checksums, then the path gain of each base station at each position (within 0.5 dB), the delay of the strongest path (within 1 ns) and the number of paths (within 5%).</p><div class="code2"><pre id="e7">python -m pip install sionna-rt==2.2.1
+python deeptelecom_generate.py config.json
+python compare.py deeptelecom_out</pre><button class="act" data-copy="e7">Copy code</button></div><p><button class="act" id="refdl" type="button">Download the reference scenario</button></p><p class="note">The reference was made with Sionna RT 2.2.1 on one CPU thread, which <code>config.json</code> fixes with <code>"cpu_threads": 1</code>. One thread makes runs repeatable on the same machine and removes the largest source of difference between computers (with many threads, weak paths moved the path gain by about 1 dB). Other computers, Python versions or GPUs can still differ a little: the margins allow for that, and a failed check is worth reporting. It checks the website generator, not the results of the paper.</p></section><section id="q4"><h2>Read it in Python</h2><div class="code2"><pre id="e2">import numpy as np
 
 c = np.load("deeptelecom_out/channels.npz")
 print(len(c["position_m"]), "positions,", len(c["station_position_m"]), "base stations")
@@ -242,7 +277,7 @@ delay_ns = c["tau_s"][i, s, best] * 1e9</pre><button class="act" data-copy="e2">
 <div class="foot"></div>
 </main>
 
-<style>
+<style id="dt-control-styles">
 .say{position:fixed;left:28px;bottom:26px;max-width:470px;pointer-events:none;z-index:2}
 h1{font-size:clamp(30px,3.5vw,50px);line-height:1.04;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
 .say p{margin-top:14px;color:var(--on2);max-width:44ch}
@@ -290,7 +325,7 @@ pre{background:#152036;color:#e8edf6;padding:14px;border-radius:9px;overflow-x:a
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.facts b{display:block;font-size:25px;letter-spacing:-.02em;line-height:1.15}.facts span{font-size:13px;color:var(--soft);display:block;line-height:1.35}
 .links{display:flex;flex-wrap:wrap;gap:6px 18px}
 #fail{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;z-index:6;background:var(--night)}
-@media(max-width:1180px){body>header{gap:8px 8px}nav.main a{padding:10px 9px}}@media(max-height:760px) and (min-width:861px){[data-view=maps] h1{font-size:56px}#start .cities{margin-top:20px}#start .city img{height:60px}}
+@media(max-width:1310px){body>header{gap:8px 8px}nav.main a{padding:10px 9px}}@media(max-height:760px) and (min-width:861px){[data-view=maps] h1{font-size:56px}#start .cities{margin-top:20px}#start .city img{height:60px}}
 @media(max-width:860px){
  .sub{top:60px;left:0;right:0;transform:none;background:none;overflow-x:auto;padding:0 12px;scrollbar-width:none}.sub a{flex:none;padding:10px 13px}
  .say{left:16px;right:16px;top:112px;bottom:auto}.say>p{display:none}h1{font-size:25px;max-width:17ch}
@@ -300,7 +335,7 @@ pre{background:#152036;color:#e8edf6;padding:14px;border-radius:9px;overflow-x:a
  .shade{background:linear-gradient(var(--bg) 60px,var(--bg0) 240px)}[data-view=maps] .shade{background:linear-gradient(var(--bg) 60px,var(--bg0) 180px),linear-gradient(0deg,var(--bg) 22%,var(--bg0) 62%)}
  .facts b{font-size:20px}#pdp{height:84px}.spec{height:120px}
 }
-@media(max-width:1060px){#burger{display:block}body>header{padding:10px 16px;gap:8px}.brand{margin-right:auto}nav.main{display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;justify-content:center;padding:80px 28px 28px;margin:0;gap:0;z-index:-1}nav.main a{font-size:30px;letter-spacing:-.02em;padding:9px 14px;font-weight:600}.menu nav.main{display:flex}}@media(max-width:560px){.open,.pre{display:none!important}.brand,#mapBtn{flex:none}.top{background:linear-gradient(0deg,var(--bg),color-mix(in srgb,var(--bg) 62%,transparent) 60%,var(--bg0))}}
+@media(max-width:1160px){#burger{display:block}body>header{padding:10px 16px;gap:8px}.brand{margin-right:auto}nav.main{display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;justify-content:center;padding:80px 28px 28px;margin:0;gap:0;z-index:-1}nav.main a{font-size:30px;letter-spacing:-.02em;padding:9px 14px;font-weight:600}.menu nav.main{display:flex}}@media(max-width:560px){.open,.pre{display:none!important}.brand,#mapBtn{flex:none}.top{background:linear-gradient(0deg,var(--bg),color-mix(in srgb,var(--bg) 62%,transparent) 60%,var(--bg0))}}
 </style>
 <div class="say" aria-live="polite"><h1 id="title">The city as radio sees it</h1><p id="text">DeepTelecom turns real places into wireless digital twins. Every signal path you see was computed by ray tracing.</p><p class="src" id="src" hidden></p><div id="start" hidden></div></div>
 
@@ -322,29 +357,113 @@ pre{background:#152036;color:#e8edf6;padding:14px;border-radius:9px;overflow-x:a
   <section id="legend"><div class="ramp" id="ramp"></div><div class="ends"><span id="rl"></span><span id="rm"></span><span id="rh"></span></div></section>
  </div>
  <div data-v="generate" hidden>
-  <section><h2>Generator</h2>
-  <nav class="switcher" aria-label="Generator type"><span aria-current="page">City channels</span><a href="uav/index.html">UAV micro-Doppler →</a></nav>
-  <p class="note">A UAV here receives the signal. Choose micro-Doppler to simulate rotor echoes.</p></section>
+  <section><h2>What to generate</h2><div class="seg" id="gkind"><button type="button" aria-pressed="true">City channels</button><button type="button" aria-pressed="false">UAV micro-Doppler</button></div>
+  <p class="note" id="gknote">A pedestrian or a UAV receives the signal. You get channels, paths and a coverage map.</p></section>
+  <section class="uk" id="u-stations" aria-labelledby="u-bs-heading" hidden>
+ <div class="usb-head"><div class="usb-title"><h2 id="u-bs-heading">Base stations</h2><span id="u-bs-total">1 / 16</span></div>
+ <button id="u-bs-add" type="button" aria-pressed="false" aria-describedby="u-bs-hint">+ Add a base station</button></div>
+ <div id="u-bs-tabs" role="group" aria-label="Preview station"></div>
+ <p id="u-bs-edit"></p>
+ <div class="usb-xyz">
+   <label>X (m)<input id="u-bs-x" type="number" step="any" required></label>
+   <label>Y (m)<input id="u-bs-y" type="number" step="any" required></label>
+   <label>Height (m)<input id="u-bs-z" type="number" step="any" min="1" max="300" required></label>
+ </div>
+ <div class="usb-tools">
+   <button type="button" id="u-bs-move" hidden>Move on map</button>
+   <button type="button" id="u-bs-confirm" hidden>Add at coordinates</button>
+   <button type="button" id="u-bs-remove" hidden>Remove</button>
+ </div>
+ <p id="u-bs-hint" role="status"></p>
+</section>
+  <section class="uk" hidden><form id="u-opts" onsubmit="return false">
+<div class="route-head"><h2>Flight paths</h2><button id="u-reference" type="button" title="Load the selected reference flight at 30° pitch, 28 GHz and 3 points per blade">Reference settings</button></div><div class="seg" id="u-pilot"><button type="button" aria-pressed="true">A · Bézier</button><button type="button" aria-pressed="false">B · Straight</button></div><p class="note" id="u-pnote"></p>
+<div class="fld two" style="margin-top:12px"><label>Flight condition<select id="u-cond"><option value="pitch30_v10">30° pitch · 10 m/s</option><option value="pitch45_v10">45° pitch · 10 m/s</option><option value="level_v0">Level hover · 0 m/s</option><option value="single_blade_v0">Isolated blade · 0 m/s</option></select></label>
+<label>Trajectory<select id="u-model"><option value="etoile_bezier">Étoile corridor, cubic Bézier</option><option value="linear">Straight line along +x</option></select></label>
+<label>Carrier<select id="u-freq"><option value="28">28 GHz</option><option value="10">10 GHz</option><option value="3.5">3.5 GHz</option></select></label>
+<div class="blade-field"><label for="u-dens">Points per blade</label>
+<span class="blade-pick"><select id="u-dens" aria-describedby="blade-status"><option value="3" selected>3</option></select>
+</span></div></div>
+<p role="status" class="blade-status" id="blade-status" aria-atomic="true"></p>
+<p class="note" id="u-cnote"></p></form>
+</section>
+  <section class="uk" hidden><h2>Flight path</h2><div class="pts"><table class="fpt"><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th aria-label="Remove"></th></tr></thead><tbody id="u-fpts"></tbody></table></div>
+<div class="fld two" style="margin-top:10px"><label>Height, m<input type="number" id="u-h" min="10" max="300" step="any" value="70"></label><label id="u-fracL">Sample starts at, % of the path<input type="number" id="u-frac" min="0" max="100" step="any" value="0"></label></div>
+<div class="row" style="margin-top:8px"><button class="act alt" id="u-draw" type="button">Undo last point</button><button class="act alt" id="u-reset" type="button">Back to the default path</button></div><p class="note" id="u-fnote"></p><dl><dt>Echo from</dt><dd id="u-bs">BS 1</dd><dt>Scattering points</dt><dd id="u-count"></dd><dt>Full sample</dt><dd>2,048 at 20 kHz</dd><dt>Generator</dt><dd>Sionna RT 2.0.1</dd></dl></section>
   <section><h2>On the map</h2><p class="note" id="gnote" style="margin-top:0">Double-click the map to start adding receiver points.</p></section>
-  <section><h2>Radio</h2><div class="fld two"><label>Frequency, GHz<input type="number" id="g-f" min="1" max="59" step="any" value="28"></label><label>Bandwidth, MHz<input type="number" id="g-bw" min="1" max="4000" step="any" value="100"></label></div></section>
-  <section><h2>Base stations</h2><div class="pts"><table class="bst"><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th>z, m</th><th>dBm</th><th aria-label="Place on the map"></th><th aria-label="Remove"></th></tr></thead><tbody id="gbst"></tbody></table></div>
+  <section class="ck"><h2>Radio</h2><a class="plan-shortcut" data-city-plan href="#route" target="_blank" rel="noopener">Open this city in the 2D planner ↗</a><div class="fld two"><label>Frequency, GHz<input type="number" id="g-f" min="1" max="59" step="any" value="28"></label><label>Bandwidth, MHz<input type="number" id="g-bw" min="1" max="4000" step="any" value="100"></label></div></section>
+  <section class="ck"><h2>Base stations</h2><p class="note" id="bsmemo">Each station appears on the route chart. Custom sites use a dashed free-space estimate until you load simulation results.</p><button id="grjump" type="button" aria-controls="groute" hidden></button><div class="pts"><table class="bst"><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th>z, m</th><th>dBm</th><th aria-label="Place on the map"></th><th aria-label="Remove"></th></tr></thead><tbody id="gbst"></tbody></table></div>
 <div class="row" style="margin-top:8px"><button class="act alt" id="gbadd" aria-pressed="false">+ Add a base station</button></div>
 <div class="fld two" style="margin-top:10px"><label>Antenna rows<input type="number" id="g-r" min="1" max="32" step="1" value="4"></label><label>Columns<input type="number" id="g-c" min="1" max="32" step="1" value="4"></label></div><p class="note">Each station has its own position, power and aim. Leave azimuth and down-tilt empty to aim at the middle of the receivers. The array size is shared: Sionna RT uses one transmit array for every station. ⌖ places a station by clicking the map.</p></section>
-  <section><h2>Receivers</h2><div class="seg" id="gtype"></div><div class="seg" id="guse" style="margin-top:8px"></div>
+  <section class="uk" id="u-motion" hidden aria-labelledby="u-heading">
+   <div class="u-title"><h2 id="u-heading">Flight path</h2><span id="u-rate">Real time</span></div>
+   <div class="u-modes" role="group" aria-label="Motion view">
+    <button id="u-route" type="button" aria-pressed="true">Full route</button>
+    <button id="u-sample" type="button" aria-pressed="false">Sample 0</button>
+   </div>
+   <div class="u-plot">
+    <svg id="u-chart" viewBox="0 0 336 160" role="img" aria-label="Horizontal displacement of the UAV during the sample" aria-describedby="u-mnote"></svg>
+    <div class="u-values">
+     <span>Time<b id="u-clock">0.00 ms</b></span>
+     <span>Δx<b id="u-dx">0.000 m</b></span>
+     <span>Δy<b id="u-dy">0.000 m</b></span>
+    </div>
+   </div>
+   <div class="u-transport">
+    <button type="button" class="act" id="u-play" aria-controls="u-chart u-time u-spec"><span>Play</span></button>
+    <div>
+     <label for="u-time"><span id="u-step-label">Leg</span> <span id="u-step">0 / 2,047</span></label>
+     <input id="u-time" type="range" min="0" max="2047" step="1" value="0" aria-label="Snapshot index">
+    </div>
+   </div>
+   <div class="motion-caption"><p class="note" id="u-mnote"></p><button type="button" id="u-capture" title="Set the export window at the current flight position" hidden>Sample here</button></div>
+</section>
+  <section class="uk" hidden><div class="spec-title"><h2 id="u-echo-title">Route echo</h2><span id="u-band"></span></div><label class="usb-echo">Echo from<select id="u-bs-echo" aria-label="Echo from base station"></select></label><div class="uspec"><canvas id="u-spec" width="512" height="320" role="img" aria-label="Micro-Doppler spectrogram computed from the settings"></canvas><i aria-hidden="true"></i><span id="u-computing" hidden>Computing echo…</span></div><div class="uax"><span>0 ms</span><span>Time</span><span>102.35 ms</span></div><p class="note" id="u-snote"></p><details class="u-example"><summary>Published reference · static</summary><img class="spec" id="u-ex" alt="" style="margin-top:12px"><p class="note" id="u-exid"></p></details></section>
+  <section class="pin uk" hidden><p id="u-sum" role="status" style="font-weight:600"></p><p id="u-export-note" class="note"></p><div class="row" style="margin-top:10px"><button class="act" id="u-kit" type="button">Download run package</button></div><div class="row" style="margin-top:8px"><button class="act alt" id="u-yaml" type="button">Save YAML</button><button class="act alt" id="u-csv" type="button">Save positions CSV</button></div></section>
+  <section class="uk" hidden><h2>Run it</h2><pre>python3 check_motion.py
+bash run.sh smoke
+bash run.sh full</pre><p class="note">The first line checks the motion on any computer with Python and NumPy. The other two need Linux and an NVIDIA GPU. For multiple stations, each BS folder contains its own outputs and spectrogram.</p></section>
+  <section class="ck"><h2>Receivers</h2><div class="seg" id="gtype"></div><button class="act alt" id="grcor" type="button" style="margin-top:8px" hidden>Fly the dataset corridor</button><div class="seg" id="guse" style="margin-top:8px"></div>
 <div class="pts"><table><thead><tr><th>#</th><th>x, m</th><th>y, m</th><th>z, m</th><th aria-label="Remove"></th></tr></thead><tbody id="gpts"></tbody></table></div>
 <div class="row" style="margin-top:8px"><button class="act alt" id="gadd">+ Add a point</button><label class="act alt" id="gimpL" tabindex="0" role="button">Import a file<input type="file" id="gimp" accept=".txt,.csv,.xyz,.tsv,text/plain,text/csv" hidden></label></div>
 <div class="row" style="margin-top:8px"><button class="act alt" id="gexp">Save as CSV</button><button class="act alt" id="gclr">Clear points</button></div>
 <p class="note">A file holds one point per line: x, y and z in metres, separated by commas, spaces, tabs or semicolons. Without z, the height of new points is used. Header lines are skipped.</p>
-<div class="fld" style="margin-top:10px"><label>Height of new points, m<input type="number" id="g-h" min="0.5" max="500" step="any" value="1.5"></label><label class="rt">Speed, m/s<input type="number" id="g-v" min="0.1" max="100" step="any" value="1.5"></label><label class="rt">Sample every, s<input type="number" id="g-dt" min="0.001" max="60" step="any" value="1"></label></div><p class="note" id="gpnote"></p></section>
+<div class="fld" style="margin-top:10px"><label>Height of new points, m<input type="number" id="g-h" min="0.5" max="500" step="any" value="1.5"></label><label class="rt">Speed, m/s<input type="number" id="g-v" min="0.1" max="100" step="any" value="1.5"></label><label class="rt">Sample every, s<input type="number" id="g-dt" min="0.001" max="60" step="any" value="1"></label></div><p class="note" id="gpnote"></p><div id="groute" hidden>
+ <div class="gain-head"><h3 id="grt">Path gain along the route</h3><span id="grcount"></span></div>
+ <div id="grmodel" class="seg" role="group" aria-label="Path gain model">
+  <button id="grauto" type="button" aria-pressed="true">Auto</button>
+  <button id="grfree" type="button" aria-pressed="false">Free space</button>
+ </div>
+ <div class="gain-line"><span>Path gain (dB)</span><span id="grinfo"></span></div>
+ <svg id="grsvg" role="img" aria-label="Path gain along the route"></svg>
+ <div class="gain-line"><b id="grnow"></b><span id="grvelocity"></span></div>
+ <div class="gain-play">
+  <button id="grplay" type="button">Pause</button>
+  <input type="range" id="grseek" min="0" max="10000" step="1" value="0" aria-label="Seek along route">
+  <select id="grrate" aria-label="Playback rate"><option value="0.5">0.5×</option><option value="1">1×</option><option value="3">3×</option><option value="6">6×</option><option value="12" selected>12×</option></select>
+ </div>
+ <div id="grlist" aria-label="Select a station to focus its curve"></div>
+ <button type="button" id="grall" hidden>Show all stations</button>
+ <p id="grnote" class="note"></p>
+ <div id="grbs"></div>
+ <details id="grresults">
+  <summary>Load Sionna RT results</summary>
+  <p class="note">Run the downloaded city ZIP. Select <b>metadata.json</b> and <b>summary.csv</b> together from the same output folder. Files stay on your device.</p>
+  <input type="file" id="grfiles" multiple accept=".csv,.json" aria-label="Select metadata.json and summary.csv">
+ </details>
+ <button id="grexit" type="button" hidden>Back to preview</button>
+ <p id="grfeedback" role="status" class="note"></p>
+</div>
+</section>
   <section><h2>Materials</h2><label class="sw">Show materials on the map<input type="checkbox" id="g-showmat"></label>
 <div class="mcard" id="gmcard" hidden></div>
 <div class="pts"><table class="mtab"><thead><tr><th aria-label="Colour"></th><th>Material</th><th>ε<sub>r</sub></th><th>σ, S/m</th><th aria-label="Reset"></th></tr></thead><tbody id="gmt"></tbody></table></div>
 <p class="note">Values start from the ITU models in Sionna RT at the frequency above. A changed value replaces the ITU model for every surface of that material, and is written in the config and the metadata.</p></section>
-  <section><h2>Propagation</h2><div class="fld two"><label>Bounces per path<input type="number" id="g-d" min="0" max="8" step="1" value="3"></label><label>Coverage cell, m<input type="number" id="g-cell" min="1" max="50" step="any" value="5"></label></div><label class="sw">Diffraction around edges<input type="checkbox" id="g-diff" checked></label><label class="sw">Diffuse scattering<input type="checkbox" id="g-scat"></label><label class="sw">Through walls (refraction)<input type="checkbox" id="g-refr"></label><label class="sw">Add a coverage map<input type="checkbox" id="g-cov" checked></label></section>
-  <section class="pin"><p id="gsum" role="status" style="font-weight:600"></p><div class="row" style="margin-top:10px"><button class="act" id="gdl" disabled>Download city ZIP</button></div></section><section><p class="note">Run the Python script with its JSON configuration in Sionna RT 2.2.1 for channels, paths and optional coverage. The map is a preview. Custom results are computed on your machine.</p><p class="note">The built-in scenes use synthetic radio properties. No RIS or calibrated material files are included.</p><details><summary>Show the config</summary><pre id="gcfg"></pre></details></section>
+  <section class="ck"><h2>Propagation</h2><div class="fld two"><label>Bounces per path<input type="number" id="g-d" min="0" max="8" step="1" value="3"></label><label>Coverage cell, m<input type="number" id="g-cell" min="1" max="50" step="any" value="5"></label></div><label class="sw">Diffraction around edges<input type="checkbox" id="g-diff" checked></label><label class="sw">Diffuse scattering<input type="checkbox" id="g-scat"></label><label class="sw">Through walls (refraction)<input type="checkbox" id="g-refr"></label><label class="sw">Add a coverage map<input type="checkbox" id="g-cov" checked></label></section>
+  <section class="pin ck"><p id="gsum" role="status" style="font-weight:600"></p><div class="row" style="margin-top:10px"><button class="act" id="gdl" disabled>Download city ZIP</button></div></section><section class="ck"><p class="note">Run the Python script with its JSON configuration in Sionna RT 2.2.1 for channels, paths and optional coverage. The map is a preview. Custom results are computed on your machine.</p><p class="note">The built-in scenes use synthetic radio properties. No RIS or calibrated material files are included.</p></section><section><details><summary>Show the config</summary><pre id="gcfg"></pre></details></section>
  </div>
  <div data-v="flight" hidden>
-  <section><a class="flight-link" id="flight-kit" href="uav/index.html">Configure this UAV flight →</a></section>
+  <section><a class="flight-link" id="flight-kit" href="#uav">Configure this UAV flight →</a></section>
   <section><div class="seg four" id="cls"></div></section>
   <section class="run"><button class="act" id="play">Pause</button><input type="range" id="pos" min="0" max="1000" value="420" aria-label="Position along the corridor"></section>
   <section><h2 id="specT"></h2><img class="spec" id="spec" alt=""><div class="ends"><span>0 ms</span><span>Time</span><span>102.4 ms</span></div></section>
@@ -361,18 +480,7 @@ pre{background:#152036;color:#e8edf6;padding:14px;border-radius:9px;overflow-x:a
  </div>
 </aside>
 <div id="toast" role="status" hidden></div>
-<dialog id="choose-generator" aria-labelledby="choose-heading" aria-describedby="choose-intro">
-  <div class="head"><h2 id="choose-heading">Generate synthetic data</h2><button type="button" aria-label="Close">×</button></div>
-  <p id="choose-intro">Choose a simulation. Download the code and settings here, then run them on your machine.</p>
-  <a href="#generate" id="start-city">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 28h26M7 28l5-18 5 18M9 22h6M21 28V17h6v11M6 4a9 9 0 0 0 0 12M18 4a9 9 0 0 1 0 12M9 7a4.3 4.3 0 0 0 0 6M15 7a4.3 4.3 0 0 1 0 6"/><circle cx="12" cy="10" r="1"/></svg>
-    <span><b>City channels</b><small>Place base stations and receivers in Paris, Munich or Florence. Compute paths and coverage for a pedestrian or UAV.</small><small>JSON · Sionna RT 2.2.1</small></span><i aria-hidden="true">→</i>
-  </a>
-  <a href="uav/index.html" id="start-uav">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="7" cy="7" r="4"/><circle cx="25" cy="7" r="4"/><circle cx="7" cy="25" r="4"/><circle cx="25" cy="25" r="4"/><path d="M7 7l18 18M25 7L7 25"/><rect x="12" y="12" width="8" height="8" rx="3" fill="#1b2740"/></svg>
-    <span><b>UAV micro-Doppler</b><small>Choose a flight in Paris Étoile. Simulate the body and rotor echoes and produce a spectrogram.</small><small>YAML · Sionna RT 2.0.1 · Linux + NVIDIA GPU</small></span><i aria-hidden="true">→</i>
-  </a>
-</dialog>
+
 
 <div id="fail" role="alert" hidden><h2>The 3D map could not start</h2><p>Check WebGL and the site files. These tools also work without the map.</p>
 <div class="cta"><a href="uav/index.html">UAV micro-Doppler</a><a href="en/index.html">UAV dataset</a><a href="en/generation/index.html">Generator guide</a></div></div>
@@ -383,6 +491,13 @@ addEventListener('error', e => {
 }, true);
 </script>
 <script src="generate.js"></script>
+<script src="route-plan.js"></script>
 <script src="zip.js"></script>
+<script src="uav/bundle.js"></script>
+<script src="uav/playback.js"></script>
+<script src="uav/density.js"></script>
+<script src="uav/echo.js"></script>
+<script src="uav/stations.js"></script>
+<script src="uavmode.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>

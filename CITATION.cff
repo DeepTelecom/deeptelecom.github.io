@@ -1,0 +1,92 @@
+cff-version: 1.2.0
+message: "If you use DeepTelecom, please cite the paper below."
+title: "DeepTelecom website and scenario generators"
+type: software
+license: Apache-2.0
+authors:
+  - given-names: Bohao
+    family-names: Wang
+    affiliation: Zhejiang University
+  - given-names: Tianen
+    family-names: Yuan
+    affiliation: Zhejiang University
+  - given-names: William
+    family-names: Yen
+    affiliation: Zhejiang University
+  - given-names: Zehua
+    family-names: Jiang
+    affiliation: Zhejiang University
+  - given-names: Chongwen
+    family-names: Huang
+    affiliation: Zhejiang University
+  - given-names: Li
+    family-names: Wei
+    affiliation: Zhejiang University
+  - given-names: Chen
+    family-names: Zhu
+    affiliation: Zhejiang University
+  - given-names: Jiguang
+    family-names: He
+    affiliation: Great Bay University
+  - given-names: Hang
+    family-names: Zou
+    affiliation: Khalifa University
+  - given-names: Lina
+    family-names: Bariah
+    affiliation: Khalifa University
+  - given-names: Brahim
+    family-names: Mefgouda
+    affiliation: Khalifa University
+  - given-names: Anis
+    family-names: Bara
+    affiliation: Khalifa University
+  - given-names: Yongliang
+    family-names: Shen
+    affiliation: Zhejiang University
+  - given-names: Zhaoyang
+    family-names: Zhang
+    affiliation: Zhejiang University
+  - given-names: Merouane
+    family-names: Debbah
+    affiliation: Khalifa University
+preferred-citation:
+  type: article
+  title: "DeepTelecom: A Differentiable Multimodal Framework for Channel Twinning in Dynamic Heterogeneous Wireless Environments"
+  authors:
+    - given-names: Bohao
+      family-names: Wang
+    - given-names: Tianen
+      family-names: Yuan
+    - given-names: William
+      family-names: Yen
+    - given-names: Zehua
+      family-names: Jiang
+    - given-names: Chongwen
+      family-names: Huang
+    - given-names: Li
+      family-names: Wei
+    - given-names: Chen
+      family-names: Zhu
+    - given-names: Jiguang
+      family-names: He
+    - given-names: Hang
+      family-names: Zou
+    - given-names: Lina
+      family-names: Bariah
+    - given-names: Brahim
+      family-names: Mefgouda
+    - given-names: Anis
+      family-names: Bara
+    - given-names: Yongliang
+      family-names: Shen
+    - given-names: Zhaoyang
+      family-names: Zhang
+    - given-names: Merouane
+      family-names: Debbah
+  journal: "arXiv preprint"
+  year: 2026
+  month: 10
+  identifiers:
+    - type: other
+      value: "arXiv:2610.14545"
+  url: "https://arxiv.org/abs/2610.14545"
